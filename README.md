@@ -1,0 +1,105 @@
+# Twiggy Genie
+
+Twiggy Genie is a simulated food-ordering assistant for India AI Open Round 2. It searches a real catalogue, respects dietary and allergy constraints, and keeps checkout under the user's control. Genie and external MCP clients call the same authenticated tools, backed by a shared Commerce API service.
+
+- **Public source** · [GitHub](https://github.com/Aadit5gupta/twiggy-genie)
+- **Local application** · `http://127.0.0.1:8000`
+- **Local MCP** · `http://127.0.0.1:8000/mcp`
+- **Deployment** · Public application and MCP endpoint are pending hosting and model configuration.
+
+![Twiggy Genie on desktop](frontend/screenshots/genie-desktop.jpg)
+
+[Mobile screenshot](frontend/screenshots/genie-mobile.jpg)
+
+## Run locally
+
+Use Python 3.12 and Node.js 24 or newer. Place the organizer's `restaurants.json`, `dishes.json`, and `intents.json` at the project root or point `TWIGGY_DATA_DIR` to their directory. The public repository excludes the supplied dataset because redistribution rights are unverified. For the dataset audit, keep the two CSV equivalents in the same directory.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+cp .env.example .env
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m uvicorn backend.main:app --port 8000 --env-file .env
+```
+
+Startup creates and seeds the SQLite database. Set `DATABASE_URL` for PostgreSQL. Add a free-tier `GEMINI_API_KEY` in the ignored `.env` for natural-language chat. Manual catalogue browsing, cart, confirmation, order history and tracking work independently of the model. API docs are available at `/docs`.
+
+## Demonstration logins
+
+Choose **Try demo** in a fresh browser session to obtain an isolated Bengaluru vegetarian profile with a peanut allergy and ₹500 budget. To test regular email and password login, create a disposable account and print its generated credentials locally.
+
+```sh
+python scripts/demo_login.py --base-url http://127.0.0.1:8000
+```
+
+Sign in with the printed email and password. Use synthetic delivery data in demonstrations. There is also an [AI usage log](docs/ai-usage.md) and a [project walkthrough and interview guide](docs/project-guide.md).
+
+## Connect an MCP client
+
+Create a fresh evaluation identity. The response contains exactly `{"token":"..."}`. No registration is needed.
+
+```sh
+curl -sS http://127.0.0.1:8000/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Use **Streamable HTTP** at `http://127.0.0.1:8000/mcp`. Send `Authorization: Bearer <token>` on every MCP request. The [SDK smoke script](scripts/mcp_smoke.py) initializes a real client and verifies a complete order:
+
+```sh
+python scripts/mcp_smoke.py http://127.0.0.1:8000
+```
+
+| Mandatory tool | Typical arguments |
+| --- | --- |
+| `search_restaurants` | `dish_name`, `city`, `diet`, `allergens`, `budget`, `quantity`, `max_eta_minutes` |
+| `get_menu` | `restaurant_id` |
+| `add_to_cart` | `dish_id`, `quantity`, optional `constraints` |
+| `view_cart` | None |
+| `preview_order` | None |
+| `place_order` | `confirmation_id`, optional `approval_id` |
+| `track_order` | `order_id` |
+| `cancel_order` | `order_id` |
+
+With the example profile, read menu `R001`, add one `D0001`, and request a preview. Confirm the displayed ₹343 order before passing its confirmation ID to `place_order`. Above ₹2,000, call `approve_high_value_order` in a separate approval step, then pass the returned approval ID to placement. Genie keeps these identifiers outside the model. External clients are responsible for collecting human approval.
+
+Cart-edit tools also support set-quantity, atomic replacement, removal and clearing. The basket supports one restaurant, and delivery, taxes and service fees are ₹0 in the simulator. `is_open` is the authoritative snapshot of restaurant availability. Opening-hour strings are displayed as catalogue metadata. The ETA is the longest item preparation time plus simulated travel from the restaurant to the delivery coordinates or documented city centre.
+
+## Verify and evaluate
+
+```sh
+python scripts/audit_data.py
+python -m pytest -q
+python evals/run.py --base-url http://127.0.0.1:8000 --limit 40
+```
+
+The local run passed 67 Python tests. A separate PostgreSQL concurrency test runs with an isolated database in CI. The three Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation and a mobile layout. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The official-intent run reached the application for all 40 cases. **Zero completed with a live model** because credentials were unavailable. The [sanitized run report](evals/results/official-unconfigured.json) records those infrastructure failures. Live-model quality, latency, token usage and cost remain unmeasured.
+
+The [dataset audit](docs/dataset.md) documents inconsistent inputs, including two named requests with no matching catalogue item. The evaluator stores a machine-readable report and labels infrastructure failures separately. Leave `--include-traces` off for a distributable report because traces can contain supplied data and user input.
+
+| Milestone | Status |
+| --- | --- |
+| M1 Authentication and data | Verified locally with SQLite |
+| M2 Commerce API | Verified locally |
+| M3 MCP | Verified with official SDK over local Streamable HTTP |
+| M4 Genie | Orchestration and checkout verified with real MCP. Live Gemini pending |
+| M5 Guardrails | Verified locally through REST and MCP |
+| M6 Evaluations | Runner exercised for 40 cases. Live evaluation pending |
+| G1 Streaming and tool trace | SSE checkout and real tool events verified locally |
+| G2 Preference memory | Verified locally from simulated order history |
+| G3 Live tracking | Verified locally in Chromium with the persistent simulator |
+
+See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/deployment.md), [demo](docs/demo.md), and [competition handoff](docs/competition.md).
+
+## Known limitations
+
+- Public application and MCP URLs require hosting setup and remote verification. The free host can cold-start after inactivity.
+- The external MCP server enforces a preview ID and separate high-value approval where applicable. The human approval event belongs to the external client's UI.
+- Delivery is simulated. Allergen checks use catalogue labels and cannot verify kitchen handling.
+- The language model has an adapter and test doubles. Live native tool calling, Hinglish quality, and official-intent metrics remain unverified until a free model key is configured.
+- The competition requires genuine commits across five days. Today's commits cover one day.
+
+Read the [submission description](docs/submission.txt) and the [verification report](docs/verification.md) before submitting.

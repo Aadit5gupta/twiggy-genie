@@ -1,0 +1,42 @@
+# Twiggy Genie architecture
+
+Twiggy Genie separates natural-language interpretation, protocol transport and commerce decisions. Genie translates chat into typed tool calls. The commerce service makes the final decisions about ownership, catalogue constraints and transactions.
+
+```mermaid
+flowchart TD
+    Browser[Genie web app] -->|Authenticated SSE chat| Agent[Genie orchestration]
+    Browser -->|Account and order views| REST[Commerce REST]
+    Agent -->|Native function calling| Gemini[Gemini]
+    Agent -->|MCP SDK client with caller bearer| MCP[Streamable HTTP /mcp]
+    External[External MCP client] -->|Caller bearer| MCP
+    MCP --> Commerce[Commerce service]
+    REST --> Commerce
+    Commerce --> Policy[Constraints and transaction policy]
+    Policy --> DB[(Commerce database)]
+    Commerce --> Simulator[Order lifecycle simulator]
+    Simulator --> DB
+```
+
+## Identity and transport
+
+The backend stores independent user profiles, per-user carts, order previews and orders. The evaluation-token endpoint creates a fresh account and cart for each valid request. The only authority to act for an account comes from the bearer token validated by the backend. Genie forwards the caller's bearer token when initializing its own MCP SDK session. External MCP clients use the same endpoint and tool schemas. The MCP transport uses stateless HTTP with JSON responses and authenticates each protocol request.
+
+REST and MCP share SQLAlchemy-backed commerce operations. SQLite is the local default. The database layer also accepts PostgreSQL connection URLs and uses a per-user row lock for PostgreSQL writes. SQLite write transactions start with `BEGIN IMMEDIATE` to serialize competing writes. A unique order-to-confirmation relationship is an additional duplicate-order invariant.
+
+## Catalogue and cart state
+
+The organizer JSON files seed restaurant and dish tables on an empty database. Their primary keys remain the published identifiers. The audit compares JSON against the CSV files by ID before use. DB records retain catalogue descriptions for seed fidelity. Model context uses allowlisted tool fields, which exclude those descriptions.
+
+Search evaluates hard filters against catalogued dishes before ranking them. The rules use the profile and per-request constraints to gate diet, Jain eligibility, recorded allergens, price, quantity, availability and simulated delivery estimates. The score weights text relevance at 45%, dish rating at 20%, restaurant rating at 15%, ETA at 12% and price at 8%, with stable ID tie-breaks. The cart supports one restaurant and stores the current constraint set. Mutations increment its version. Integer rupee amounts come from the catalogue and the simulator adds zero fees. The `is_open` flag is authoritative and `open_hours` is catalogue display metadata. This keeps availability deterministic for evaluation, including overnight schedules.
+
+## Preview and simulated ordering
+
+The transaction boundary is a five-minute preview tied to the authenticated account and its cart and profile snapshots. A placement request must reference the pending preview. A basket above ₹2,000 needs an additional approval step. Placement creates the order and snapshots the individual line items. The order and its lifecycle events belong to the authenticated account.
+
+Status progression uses stored timestamps and persists events when fetched, which allows reconciliation after a restart. Relative to placement, orders become accepted at 12 seconds, preparing at 25 seconds, out for delivery at 65 seconds and delivered at 115 seconds. Cancellation is available until delivery starts. The authenticated tracking SSE endpoint sends current state on reconnect and polls for changes every two seconds. The delivery estimate uses the maximum dish preparation time and adds four minutes of handling plus the ceiling of travel at 28 km/h over a road-distance proxy of 1.2 times Haversine distance. Evaluation profiles that only identify a city use the simulation's city-centre coordinates. The ETA uses profile delivery coordinates when both latitude and longitude are available.
+
+## Agent state
+
+The agent discovers tools through the authenticated MCP session and passes a bounded subset of their JSON Schemas to Gemini. It validates returned tool names before dispatch and returns structured tool results to the model. A separate application path handles explicit approval, placement and cancellation. Genie streams state, tool events, previews and final responses over SSE. The tool events reflect actual calls and model usage comes from provider responses.
+
+The browser keeps conversation history for navigation. The API keeps short-lived model context and pending UI actions in memory, keyed by account and conversation ID, with per-conversation serialization. Database-backed carts and orders survive a process restart. Pending chat actions and model context may need to be recreated after a restart or worker change, so deployment should use one application worker unless shared session storage is introduced.

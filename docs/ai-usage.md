@@ -1,0 +1,15 @@
+# AI usage log
+
+| Tool | Work assisted |
+| --- | --- |
+| OpenAI Codex and its parallel AI agents | Planned module boundaries, built the backend and React interface, wrote tests and the evaluator, audited the dataset, researched hosting, and drafted implementation and walkthrough documentation. |
+| OpenAI ImageGen | Generated the original food photograph on the welcome panel. |
+| Gemini API integration | Implements Genie's native function-calling role. No live API call was verified during this run because an API key was unavailable. Unit tests used a mocked model response with a genuine MCP client. |
+
+The organizer catalogue, stated requirements and submission-page conditions came from the entrant. None of the source catalogue rows or evaluation requests were authored or changed by AI. AI-assisted code includes the relational schema, REST endpoints, constraints, transaction policy, MCP adapter, model orchestration, evaluator and UI. This project does not claim human authorship for those components.
+
+Engineering decisions included sharing one service between REST and MCP, using deterministic guardrails for commerce facts, using versioned checkout previews, and keeping placement and cancellation outside the model's tool list. The public repository omits the original dataset while preserving its identifiers on import.
+
+Codex used the actual dataset audit, automated tests, official SDK smoke client and browser evidence where recorded. The 40-intent run recorded provider unavailability. The live model, hosted application, and public MCP verification need their own measured results.
+
+The entrant supplied requirements and corrected the submission deadline. Independent human code review and any subsequent human edits should be appended here as they happen.
