@@ -73,12 +73,14 @@ Cart-edit tools also support set-quantity, atomic replacement, removal and clear
 ```sh
 python scripts/audit_data.py
 python -m pytest -q
-python evals/run.py --base-url http://127.0.0.1:8000 --limit 40
+python -m scripts.deployment_preflight --gemini
+python -m evals.agent_smoke --base-url http://127.0.0.1:8000
+python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-The local run passed 67 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Four Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, and draft-only dictation with a browser API test double. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The official-intent run reached the application for all 40 cases. **Zero completed with a live model** because credentials were unavailable. The [sanitized run report](evals/results/official-unconfigured.json) records those infrastructure failures. Live-model quality, latency, token usage and cost remain unmeasured.
+The local run passed 77 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The official-intent run reached the application for all 40 cases. **Zero completed with a live model** because credentials were unavailable. The [sanitized run report](evals/results/official-unconfigured.json) records those infrastructure failures. Live-model quality, latency, token usage and cost remain unmeasured.
 
-The [dataset audit](docs/dataset.md) documents inconsistent inputs, including two named requests with no matching catalogue item. The evaluator stores a machine-readable report and labels infrastructure failures separately. Leave `--include-traces` off for a distributable report because traces can contain supplied data and user input.
+The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory.
 
 | Milestone | Status |
 | --- | --- |
@@ -91,6 +93,7 @@ The [dataset audit](docs/dataset.md) documents inconsistent inputs, including tw
 | G1 Streaming and tool trace | SSE checkout and real tool events verified locally |
 | G2 Preference memory | Verified locally from simulated order history |
 | G3 Live tracking | Verified locally in Chromium with the persistent simulator |
+| Time-of-day recommendations | Verified locally using the user profile, catalogue and India Standard Time |
 
 See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/deployment.md), [demo](docs/demo.md), and [competition handoff](docs/competition.md).
 

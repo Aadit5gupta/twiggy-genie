@@ -8,10 +8,12 @@ from time import monotonic
 from typing import Annotated
 from uuid import uuid4
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
 from starlette.staticfiles import StaticFiles
 
 from .agent import install_agent
@@ -19,12 +21,57 @@ from .commerce import Commerce
 from .database import ROOT, Database
 from .mcp_server import bearer_token, build_mcp
 from .models import (
-    AddItem, Approval, Cart, Confirmation, Credentials, EvalProfile, MenuResult, Order,
+    AddItem, Approval, Cart, Confirmation, Credentials, EvalProfile, MealRecommendations, MenuResult, Order,
     Placement, Preview, Profile, Search, SearchResult, UpdateItem,
 )
 from .policy import CommerceError
 
 logger = logging.getLogger("twiggy.http")
+API_BODY_LIMIT = 32 * 1024
+
+
+class ApiBodyLimit:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if (
+            scope["type"] != "http" or not scope["path"].startswith("/api/")
+            or scope["method"] not in {"POST", "PUT", "PATCH"}
+        ):
+            await self.app(scope, receive, send)
+            return
+        body = bytearray()
+        length = Headers(scope=scope).get("content-length", "0")
+        too_large = not length.isdecimal() or len(length) > 9 or int(length) > API_BODY_LIMIT
+        if not too_large:
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                chunk = message.get("body", b"")
+                if len(body) + len(chunk) > API_BODY_LIMIT:
+                    too_large = True
+                    break
+                body.extend(chunk)
+                if not message.get("more_body"):
+                    break
+        if too_large:
+            response = JSONResponse(
+                {"detail": {"code": "payload_too_large", "message": "Request exceeds 32 KiB."}}, 413,
+            )
+            await response(scope, receive, send)
+            return
+        initial = {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        async def replay():
+            nonlocal initial
+            if initial is not None:
+                message, initial = initial, None
+                return message
+            return await receive()
+
+        await self.app(scope, replay, send)
 
 
 class RateLimiter:
@@ -55,9 +102,10 @@ def create_app(database=None, *, clock=None):
     limiter = RateLimiter()
 
     @asynccontextmanager
-    async def lifespan(_):
+    async def lifespan(application):
         await run_in_threadpool(db.initialize)
-        async with mcp.session_manager.run():
+        async with mcp.session_manager.run(), httpx.AsyncClient(timeout=25) as gemini_http:
+            application.state.gemini_http = gemini_http
             yield
 
     app = FastAPI(title="Twiggy Commerce", version="1.0.0", lifespan=lifespan)
@@ -81,13 +129,7 @@ def create_app(database=None, *, clock=None):
     async def request_metadata(request, call_next):
         request_id = uuid4().hex
         start = monotonic()
-        content_length = request.headers.get("content-length", "0")
-        if request.url.path.startswith("/api/") and (
-            not content_length.isdecimal() or len(content_length) > 9 or int(content_length) > 32768
-        ):
-            response = JSONResponse({"detail": {"code": "payload_too_large", "message": "Request exceeds 32 KiB."}}, 413)
-        else:
-            response = await call_next(request)
+        response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         if request.url.path.startswith(("/api/", "/mcp")):
@@ -148,6 +190,10 @@ def create_app(database=None, *, clock=None):
     @app.get("/api/restaurants", response_model=SearchResult)
     def search_restaurants(params: Annotated[Search, Query()], uid: str = Depends(current_user)):
         return commerce.search(uid, params)
+
+    @app.get("/api/restaurants/recommend-now", response_model=MealRecommendations)
+    def recommend_now(uid: str = Depends(current_user)):
+        return commerce.recommend_now(uid)
 
     @app.get("/api/restaurants/{restaurant_id}/menu", response_model=MenuResult)
     def get_menu(restaurant_id: str, uid: str = Depends(current_user)):
@@ -220,6 +266,7 @@ def create_app(database=None, *, clock=None):
         return StreamingResponse(listen(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
     install_agent(app, authenticate)
+    app.add_middleware(ApiBodyLimit)
 
     dist = ROOT / "frontend" / "dist"
     if (dist / "index.html").exists():

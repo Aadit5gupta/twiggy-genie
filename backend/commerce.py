@@ -12,10 +12,10 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from .database import carts, confirmations, dishes, items, order_events, order_items, orders, preference_settings, restaurants, tokens, users
-from .models import Constraints, Profile, Restaurant
+from .models import Constraints, Profile, Restaurant, Search
 from .policy import (
     CommerceError, dish_violation, effective_budget, estimate_minutes, merged_constraints,
-    normalize_allergens, normalize_city, relevance,
+    meal_period, normalize_allergens, normalize_city, relevance, suits_meal,
 )
 
 logger = logging.getLogger("twiggy.commerce")
@@ -147,6 +147,8 @@ class Commerce:
         matches = []
         for record in records:
             match = dict(record)
+            if filters.meal_period and not suits_meal(match["name"], filters.meal_period):
+                continue
             if filters.dish_name and not relevance(filters.dish_name, match["name"]):
                 continue
             general = max(relevance(filters.query, match["name"]), relevance(filters.query, restaurant["name"]),
@@ -179,9 +181,8 @@ class Commerce:
             preferences = self._preferences(connection, uid)
             available_budget = effective_budget(profile, constraints)
             restaurant_rows = connection.execute(select(restaurants).where(restaurants.c.city == city)).mappings()
-            candidates = []
-            for row in restaurant_rows:
-                restaurant = dict(row)
+            eligible = {}
+            for restaurant in restaurant_rows:
                 if filters.open_only and not restaurant["is_open"]:
                     continue
                 if filters.restaurant_name and not relevance(filters.restaurant_name, restaurant["name"]):
@@ -190,8 +191,20 @@ class Commerce:
                     continue
                 if filters.min_rating is not None and restaurant["rating"] < filters.min_rating:
                     continue
-                records = connection.execute(select(dishes).where(dishes.c.restaurant_id == restaurant["id"])).mappings()
-                matches = self._matches(records, restaurant, profile, filters, constraints, available_budget)
+                eligible[restaurant["id"]] = restaurant
+            if not eligible:
+                return {"restaurants": []}
+            records_by_restaurant = defaultdict(list)
+            rows = connection.execute(
+                select(dishes).where(dishes.c.restaurant_id.in_(eligible)),
+            ).mappings()
+            for row in rows:
+                records_by_restaurant[row["restaurant_id"]].append(row)
+            candidates = []
+            for restaurant_id, restaurant in eligible.items():
+                matches = self._matches(
+                    records_by_restaurant[restaurant_id], restaurant, profile, filters, constraints, available_budget,
+                )
                 if matches:
                     result = self._public_restaurant(restaurant)
                     result.update(match_count=len(matches), matching_dishes=[item for _, item in matches[:4]])
@@ -199,6 +212,10 @@ class Commerce:
                     candidates.append((matches[0][0] + preference_bonus, result))
             candidates.sort(key=lambda candidate: (-candidate[0], candidate[1]["id"]))
             return {"restaurants": [restaurant for _, restaurant in candidates[:filters.limit]]}
+
+    def recommend_now(self, uid):
+        period = meal_period(self.clock())
+        return {"meal_period": period, **self.search(uid, Search(meal_period=period, limit=4))}
 
     def menu(self, uid, rid):
         with self.db.transaction() as connection:

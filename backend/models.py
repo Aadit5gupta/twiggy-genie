@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+MealPeriod = Literal["breakfast", "lunch", "snacks", "dinner"]
 Quantity = Annotated[int, Field(ge=1, le=50, strict=True)]
 Budget = Annotated[int, Field(ge=0, le=100_000, strict=True)]
 Text = Annotated[str, Field(max_length=120)]
@@ -56,6 +57,7 @@ class Search(Constraints):
     restaurant_name: Text | None = None
     city: Text | None = None
     cuisine: Text | None = None
+    meal_period: MealPeriod | None = None
     budget: Annotated[int, Field(ge=0, le=100_000)] | None = None
     max_price: Annotated[int, Field(ge=0, le=100_000)] | None = None
     min_rating: Annotated[float, Field(ge=0, le=5)] | None = None
@@ -123,6 +125,10 @@ class Match(Restaurant):
 
 class SearchResult(BaseModel):
     restaurants: list[Match]
+
+
+class MealRecommendations(SearchResult):
+    meal_period: MealPeriod
 
 
 class MenuResult(BaseModel):

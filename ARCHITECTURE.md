@@ -40,3 +40,9 @@ Status progression uses stored timestamps and persists events when fetched, whic
 The agent discovers tools through the authenticated MCP session and passes a bounded subset of their JSON Schemas to Gemini. It validates returned tool names before dispatch and returns structured tool results to the model. A separate application path handles explicit approval, placement and cancellation. Genie streams state, tool events, previews and final responses over SSE. The tool events reflect actual calls and model usage comes from provider responses.
 
 The browser keeps conversation history for navigation. The API keeps short-lived model context and pending UI actions in memory, keyed by account and conversation ID, with per-conversation serialization. Database-backed carts and orders survive a process restart. Pending chat actions and model context may need to be recreated after a restart or worker change, so deployment should use one application worker unless shared session storage is introduced.
+
+## Search and model transport
+
+Commerce loads the selected city's restaurant rows, filters candidate restaurants, and loads their dishes in one batched query before policy checks and ranking. The Explore page's time-of-day endpoint chooses an IST meal period and applies a small set of dish-name terms through the same search, budget, availability, diet, and allergy checks. Its visible suggestions come from the catalogue.
+
+The lifespan owns one HTTP client for Gemini. Default model searches request four restaurants, and the model sees two grounded dish matches per restaurant. The browser still gets the commerce result. A declined approval or failed model turn clears the chat approval without changing the cart. REST mutations are bounded to 32 KiB based on the received body, and the MCP SDK enforces its own message limit.

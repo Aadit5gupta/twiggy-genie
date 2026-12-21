@@ -11,6 +11,7 @@ frontend/dist
 frontend/playwright-report
 frontend/test-results
 backend/tests
+evals/private
 restaurants.json
 restaurants.csv
 dishes.json

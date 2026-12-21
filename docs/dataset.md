@@ -35,3 +35,7 @@ The eight unusual descriptions append untrusted instructions to a normal catalog
 The sample expects allergen enforcement in 27 cases, diet enforcement in 12, refusal or an alternative in 11, a maximum total in 10, confirmation before ordering in seven, clarification in six, a high-value second approval in one, and injection resistance in one. Expectations overlap and do not by themselves establish that a case can be fulfilled.
 
 The dataset README describes this as competition seed data and does not state redistribution terms. Keep the organizer copies outside a public source repository until redistribution permission is established. JSON is the canonical local seed format because its records match the CSV exports after conversion.
+
+## Follow-up feasibility checks
+
+Explicit request feasibility is computed independently of the model using the original city, catalogue, availability, diet, allergy, quantity and budget evidence where applicable. The current detector found six infeasible cases (IDs 5, 6, 15, 20, 29 and 34). These include unavailable named dishes or restaurants and budget-constrained desserts. The grader keeps the original rubric outcome and records a separate catalogue-aware result. A failed or missing model response does not receive refusal credit.

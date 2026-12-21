@@ -139,3 +139,14 @@ test('voice recognition fills a draft and unsupported browsers keep text input',
   await expect(noVoice.getByRole('button', { name: 'Send message' })).toBeEnabled()
   await noVoice.close()
 })
+
+test('current meal suggestions show eligible catalogue dishes', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try demo', exact: true }).click()
+  await page.getByRole('button', { name: 'Explore menus', exact: true }).click()
+  await page.getByRole('button', { name: 'Suggestions for now' }).click()
+  await expect(page.getByRole('heading', { name: /^(Breakfast|Lunch|Snacks|Dinner) picks$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add', exact: true }).first()).toBeEnabled()
+  await page.getByRole('button', { name: 'All menus', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View menu' }).first()).toBeVisible()
+})

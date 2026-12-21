@@ -27,7 +27,7 @@ jobs:
       - run: python -m compileall -q backend evals scripts
       - name: Run tests with no competition data dependency
         run: |
-          python -m pytest -q backend/tests/test_agent.py -k 'not native_function_responses_use_real_mcp_transport'
+          python -m pytest -q backend/tests/test_agent.py backend/tests/test_mcp_guards.py -k 'not native_function_responses_use_real_mcp_transport'
           python -m pytest -q \
             backend/tests/test_commerce.py::test_allergen_aliases \
             backend/tests/test_commerce.py::test_city_aliases \

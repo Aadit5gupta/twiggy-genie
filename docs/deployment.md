@@ -50,6 +50,12 @@ python -c 'from backend.database import Database; Database().initialize()'
 unset DATABASE_URL
 ```
 
+Alternatively, use the ignored local `.env` with `DATABASE_URL` and `GEMINI_API_KEY`. The preflight command checks access without printing credentials. Seed Neon before creating the Render service, then put those values in Render’s secret fields.
+
+```sh
+python -m scripts.deployment_preflight --gemini --seed
+```
+
 Gemini’s unpaid API terms restrict chat use to eligible adult users in supported regions and require paid service for API clients made available to users in the EEA, UK or Switzerland. India is supported. Use only synthetic details in the public competition demo and prevent personal, sensitive or confidential input from reaching the unpaid API. Review the audience and deployment controls before enabling model-assisted chat on an unrestricted public URL. The commerce simulator and MCP protocol do not require a model provider. [Gemini terms](https://aistudio.google.com/docs/terms) · [Supported regions](https://aistudio.google.com/docs/available-regions)
 
 GroqCloud Free with `openai/gpt-oss-20b` is a fallback to evaluate if Gemini access or deployment terms prevent launch. It would require a Groq adapter and model checks before use. Groq publishes 100 requests/day, 10 requests/minute, 8K tokens/minute and 200K tokens/day for that model on Free. These quotas can require running evaluations in batches. Obtain a key using **Create API Key** in the Groq console and keep the account on its Free tier. [Groq account and API setup](https://console.groq.com/docs/quickstart) · [Free limits](https://console.groq.com/docs/rate-limits) · [Tool calling](https://console.groq.com/docs/tool-use/overview) · [Groq Services Agreement](https://console.groq.com/docs/legal/services-agreement)
@@ -63,6 +69,10 @@ GroqCloud Free with `openai/gpt-oss-20b` is a fallback to evaluate if Gemini acc
 
 ```sh
 python scripts/mcp_smoke.py https://your-service.onrender.com --timeout 120
+python -m evals.agent_smoke --base-url https://your-service.onrender.com
+python -m evals.run --base-url https://your-service.onrender.com --limit 40 --interval 20 --resume
 ```
+
+Choose the batch interval from actual Gemini project quotas. A single journey can require several Gemini calls. Use case IDs and checkpointed reports if the full run needs multiple quota windows.
 
 The GitHub Actions source checks run dataset-independent Python tests and build the frontend. Run the full integration suite and the SDK smoke check in an environment that has the organizer data.

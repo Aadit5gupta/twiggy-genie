@@ -242,7 +242,7 @@ export default function App() {
             else tools.push(data)
             return { ...current, tools }
           })
-          if (data.status === 'completed' && ['add_to_cart', 'update_cart_item', 'remove_from_cart', 'clear_cart', 'place_order'].includes(data.name)) {
+          if (data.status === 'completed' && ['add_to_cart', 'update_cart_item', 'replace_cart_item', 'remove_from_cart', 'clear_cart', 'place_order'].includes(data.name)) {
             clearPreviews()
             const updated = data.output as Cart | undefined
             if (updated && Array.isArray(updated.items) && typeof updated.version === 'number') setCart(updated)
@@ -250,14 +250,18 @@ export default function App() {
         }
         if (event === 'message') updateTurn((current) => ({ ...current, reply: current.reply + data.text }))
         if (event === 'preview') updateConversation(id, (entry) => ({ ...entry, preview: data }))
-        if (event === 'state') updateConversation(id, (entry) => ({ ...entry, state: data.state }))
+        if (event === 'state') updateConversation(id, (entry) => ({
+          ...entry,
+          state: data.state,
+          preview: ['APPROVAL_DECLINED', 'RESOLVING_CONSTRAINTS'].includes(data.state) ? undefined : entry.preview,
+        }))
         if (event === 'order') {
           updateTurn((current) => ({ ...current, order: data }))
           clearPreviews()
         }
         if (event === 'error') {
           updateTurn((current) => ({ ...current, error: data.message }))
-          if (action === 'confirm' || action === 'approve_high_total') clearPreviews()
+          if (action !== 'confirm_cancel') clearPreviews()
         }
       }, controller.signal)
     } catch (failure) {

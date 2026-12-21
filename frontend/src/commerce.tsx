@@ -98,6 +98,8 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
 }) {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
+  const [byMeal, setByMeal] = useState(false)
+  const [mealPeriod, setMealPeriod] = useState<string>()
   const [restaurants, setRestaurants] = useState<Restaurant[]>([])
   const [menu, setMenu] = useState<{ restaurant: Restaurant; dishes: Dish[] } | null>(null)
   const [busy, setBusy] = useState(true)
@@ -108,12 +110,13 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
     setError('')
     setBusy(true)
     const query = new URLSearchParams({ limit: '20', ...(search ? { dish_name: search } : {}) })
-    api<{ restaurants: Restaurant[] }>(`/restaurants?${query}`, token, 'GET', undefined, controller.signal)
-      .then(({ restaurants }) => setRestaurants(restaurants))
+    const path = byMeal ? '/restaurants/recommend-now' : `/restaurants?${query}`
+    api<{ restaurants: Restaurant[]; meal_period?: string }>(path, token, 'GET', undefined, controller.signal)
+      .then(({ restaurants, meal_period }) => { setRestaurants(restaurants); setMealPeriod(meal_period) })
       .catch((failure) => { if (!controller.signal.aborted) { setError(errorMessage(failure)); onError(failure) } })
       .finally(() => { if (!controller.signal.aborted) setBusy(false) })
     return () => controller.abort()
-  }, [token, search, onError])
+  }, [token, search, byMeal, onError])
 
   async function open(restaurant: Restaurant) {
     setError('')
@@ -131,6 +134,7 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
   function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMenu(null)
+    setByMeal(false)
     setSearch(query.trim())
   }
 
@@ -145,6 +149,11 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
         <Search size={19} /><input aria-label="Dish name" maxLength={120} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by dish name" />
         <button className="button button-secondary" disabled={busy}>Search</button>
       </form>
+      {!menu && (
+        <button className="button button-secondary" aria-pressed={byMeal} onClick={() => setByMeal(!byMeal)} disabled={busy}>
+          <Clock3 size={16} /> {byMeal ? 'All menus' : 'Suggestions for now'}
+        </button>
+      )}
       {error && <Notice>{error}</Notice>}
       {menu ? (
         <section className="menu-view">
@@ -156,7 +165,18 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
           </div>
           {!menu.dishes.length && <Empty icon={<ChefHat size={25} />} title="No menu items available">Try another restaurant.</Empty>}
         </section>
-      ) : busy ? <p role="status" className="loading-line">Loading restaurants…</p> : (
+      ) : busy ? <p role="status" className="loading-line">Loading restaurants…</p> : byMeal ? (
+        <section className="menu-view">
+          {mealPeriod && <h2>{mealPeriod.charAt(0).toUpperCase() + mealPeriod.slice(1)} picks</h2>}
+          <div className="dish-grid">
+            {restaurants.flatMap((restaurant) => (restaurant.matching_dishes ?? []).slice(0, 2).map((dish) => (
+              <DishCard key={dish.id} dish={dish} restaurant={restaurant.name}
+                disabled={disabled} onAdd={() => onChange({ type: 'add', dishId: dish.id, quantity: 1 })} />
+            )))}
+          </div>
+          {!restaurants.length && !error && <Empty icon={<ChefHat size={25} />} title="No matching suggestions">Browse all menus to see other dishes.</Empty>}
+        </section>
+      ) : (
         <div className="restaurant-list">
           {restaurants.map((restaurant) => (
             <article key={restaurant.id} className="restaurant-card">

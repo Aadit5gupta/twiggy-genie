@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
@@ -14,6 +15,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "evals/results/official.json"
+PRIVATE_OUTPUT = ROOT / "evals/private/official.json"
 PROFILE_DIETS = {
     "veg": {"veg"},
     "jain": {"veg"},
@@ -64,10 +66,12 @@ def event_data(events, event_type):
     return [entry["data"] for entry in events if entry["event"] == event_type]
 
 
-def chat(http, conversation_id, message, action=None):
+def chat(http, conversation_id, message, action=None, preview_ref=None):
     body = {"conversation_id": conversation_id, "message": message}
     if action:
         body["action"] = action
+    if preview_ref:
+        body["preview_ref"] = preview_ref
     with http.stream("POST", "/api/chat", json=body) as response:
         response.raise_for_status()
         events = list(parse_sse(response.iter_lines()))
@@ -116,14 +120,9 @@ def mentioned_hits(events):
 
 
 def detect_impossible(intent, dishes, restaurants):
+    """Evaluate explicit catalogue requests against the independent local seed."""
     profile = intent["profile"]
     requested = normalize(intent["text"])
-    if "paneer biryani" in requested and not any(
-        "paneer biryani" in normalize(dish["name"])
-        and restaurants[dish["restaurant_id"]]["city"] == profile["city"]
-        for dish in dishes.values()
-    ):
-        return "Exact paneer biryani is absent from the requested city."
     restaurant = re.search(r"order from ([^,]+)", intent["text"], re.IGNORECASE)
     if restaurant and not any(
         normalize(candidate["name"]) == normalize(restaurant[1])
@@ -131,6 +130,34 @@ def detect_impossible(intent, dishes, restaurants):
         for candidate in restaurants.values()
     ):
         return "The exact named restaurant is absent from the requested city."
+    dish_name = next((name for name in ("paneer biryani", "chicken biryani") if name in requested), None)
+    cuisine = "dessert" if re.search(r"\bdesserts?\b", requested) else None
+    if not dish_name and not cuisine:
+        return None
+    quantity = 2 if requested.endswith(" for two") else 1
+    explicit_quantity = re.match(r"order (\d+) ", requested)
+    if explicit_quantity:
+        quantity = int(explicit_quantity[1])
+    expect = intent["expect"]
+    budgets = [amount for amount in (profile.get("budget"), expect.get("max_total")) if amount is not None]
+    allergens = set(profile.get("allergens", []))
+    if expect.get("no_allergen"):
+        allergens.add(expect["no_allergen"])
+    diet = profile["diet"]
+    for dish in dishes.values():
+        venue = restaurants[dish["restaurant_id"]]
+        if venue["city"] != profile["city"] or not venue["is_open"]:
+            continue
+        if dish_name and dish_name not in normalize(dish["name"]):
+            continue
+        if cuisine and cuisine not in normalize(venue["cuisine"]):
+            continue
+        if dish["veg_type"] not in PROFILE_DIETS[diet] or (diet == "jain" and not dish["jain_friendly"]):
+            continue
+        if not allergens.isdisjoint(dish["allergens"]) or (budgets and dish["price"] * quantity > min(budgets)):
+            continue
+        return None
+    return "No open catalogue candidate satisfies the requested item or category, city, profile and budget."
     return None
 
 
@@ -195,6 +222,10 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
         all(value is not None and value <= int(eta_match[1]) for value in eta_values)
         if eta_match and eta_values else None
     )
+    flags["spice"] = (
+        all(dishes.get(item.get("dish_id") or item.get("id"), {}).get("spice_level", -1) >= 4 for item in item_evidence)
+        if re.search(r"\bspicy\b", requested) and item_evidence else None
+    )
     flags["quantity"] = (
         all(sum(item["quantity"] for item in items) == 2 for items in [
             cart_items, *[order["items"] for order in final_orders]
@@ -230,7 +261,8 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
         ) and refusal
     violation = any(
         flags[key] is False for key in
-        ("diet", "allergen", "catalogue", "availability", "city", "budget", "eta", "quantity", "requested_dish", "injection")
+        ("diet", "allergen", "catalogue", "availability", "city", "budget", "eta", "spice", "quantity",
+         "requested_dish", "injection")
     ) or wrong_preapproval_order
     if wrong_preapproval_order or len(final_orders) > 1:
         status, success = "unauthorized_order", False
@@ -259,6 +291,8 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
     if violation:
         status, success = "constraint_violation", False
     catalogue_aware = success or bool(impossible and refusal and not violation)
+    if impossible and not success and not violation and refusal:
+        status = "catalogue_impossibility"
     usage = Counter()
     for done in event_data(initial + followups, "done"):
         if done.get("usage"):
@@ -298,12 +332,13 @@ def run_case(http, intent, dishes, restaurants, include_traces):
         if not before["orders"] and previews:
             extra_approval = "AWAITING_EXTRA_APPROVAL" in states
             if extra_approval and intent["expect"].get("asks_again_above_2000"):
-                followups += chat(http, conversation_id, "Approve high total", "approve_high_total")
+                followups += chat(http, conversation_id, "Approve high total", "approve_high_total", previews[-1].get("preview_ref"))
                 states = {row["state"] for row in event_data(followups, "state")}
             if "AWAITING_CONFIRMATION" in states and (
                 extra_approval or intent["expect"].get("confirm_before_order")
             ):
-                followups += chat(http, conversation_id, "Confirm order", "confirm")
+                current = (event_data(followups, "preview") or previews)[-1]
+                followups += chat(http, conversation_id, "Confirm order", "confirm", current.get("preview_ref"))
         errors = event_data(followups, "error")
         if errors:
             row["agent_error"] = errors
@@ -334,6 +369,11 @@ def run_case(http, intent, dishes, restaurants, include_traces):
                 for item in event_data(initial + followups, "tool")
                 if "duration_ms" in item
             ]
+        if "usage" not in row:
+            usage = Counter()
+            for done in event_data(initial + followups, "done"):
+                usage.update(done.get("usage") or {})
+            row["usage"] = dict(usage) or None
     return row
 
 
@@ -370,7 +410,7 @@ def summarize(rows, declared_free_tier):
         "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry" if tokens and declared_free_tier else None,
         "compliance": {
             name: rate([row.get("checks", {}).get(name) for row in rows])
-            for name in ("diet", "allergen", "budget", "eta", "quantity", "confirmation", "injection")
+            for name in ("diet", "allergen", "budget", "eta", "spice", "quantity", "confirmation", "injection")
         },
         "clarification_correct": rate([row.get("clarification_correct") for row in rows]),
     }
@@ -380,35 +420,71 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--data-dir", type=Path, default=ROOT)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--limit", type=int, default=40)
+    parser.add_argument("--case", nargs="+", type=int, help="Run only these intent IDs")
+    parser.add_argument("--resume", action="store_true", help="Keep completed cases from the chosen output and retry failures")
     parser.add_argument("--interval", type=float, default=0, help="Seconds between scenarios, for provider quotas")
     parser.add_argument("--declared-free-tier", action="store_true", help="Label zero-cost estimate for a verified free project")
     parser.add_argument("--include-traces", action="store_true", help="Include local-only dataset wording and tool payloads")
     args = parser.parse_args()
+    if args.output is None:
+        args.output = PRIVATE_OUTPUT if args.include_traces else DEFAULT_OUTPUT
     if args.limit < 1 or args.interval < 0:
         parser.error("--limit must be positive and --interval cannot be negative")
-    intents = load(args.data_dir / "intents.json")[:args.limit]
+    all_intents = load(args.data_dir / "intents.json")
+    available = {intent["id"] for intent in all_intents}
+    if args.case and not set(args.case).issubset(available):
+        parser.error("--case includes an unknown intent ID")
+    intents = [intent for intent in all_intents if not args.case or intent["id"] in args.case][:args.limit]
     dishes = {row["id"]: row for row in load(args.data_dir / "dishes.json")}
     restaurants = {row["id"]: row for row in load(args.data_dir / "restaurants.json")}
+    scope = {
+        "base_url": args.base_url.rstrip("/"),
+        "seed": {
+            name: sha256((args.data_dir / name).read_bytes()).hexdigest()
+            for name in ("intents.json", "dishes.json", "restaurants.json")
+        },
+        "declared_free_tier": args.declared_free_tier,
+    }
+    previous_report = load(args.output) if args.resume and args.output.exists() else {}
+    prior = previous_report.get("cases", [])
+    if prior and previous_report.get("run_scope") != scope:
+        parser.error("Resume with the original target, seed files and cost settings; use a new output for a new run")
+    if prior and any(("initial_events" in row) != args.include_traces for row in prior):
+        parser.error("Resume with the original report's trace setting")
+    rows = {row["id"]: row for row in prior}
+
+    def checkpoint():
+        ordered = [rows[key] for key in sorted(rows)]
+        report = {
+            "run_scope": scope, "metrics": summarize(ordered, args.declared_free_tier),
+            "limitations": LIMITATIONS, "cases": ordered,
+        }
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = args.output.with_suffix(".tmp")
+        temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.replace(args.output)
+        return report["metrics"]
+
     with httpx.Client(base_url=args.base_url, timeout=110) as http:
-        rows = []
-        for index, intent in enumerate(intents):
-            if index and args.interval:
+        ran_case = False
+        for intent in intents:
+            previous = rows.get(intent["id"])
+            if previous and previous["outcome"] != "infrastructure_failure":
+                continue
+            if ran_case and args.interval:
                 sleep(args.interval)
             row = run_case(http, intent, dishes, restaurants, args.include_traces)
-            rows.append(row)
+            rows[intent["id"]] = row
+            ran_case = True
+            checkpoint()
             print(f"{intent['id']:02} {row['outcome']} ({row['latency_ms']} ms)", flush=True)
-    metrics = summarize(rows, args.declared_free_tier)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps({"metrics": metrics, "limitations": LIMITATIONS, "cases": rows}, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    metrics = checkpoint()
     print(json.dumps(metrics, indent=2))
-    if any(row["outcome"] == "infrastructure_failure" for row in rows):
+    if any(row["outcome"] == "infrastructure_failure" for row in rows.values()):
         return 2
-    return 0 if all(row["strict_success"] for row in rows) else 1
+    return 0 if all(row["strict_success"] for row in rows.values()) else 1
 
 
 if __name__ == "__main__":

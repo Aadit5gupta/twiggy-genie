@@ -148,3 +148,25 @@ def test_native_function_responses_use_real_mcp_transport(monkeypatch, tmp_path)
                 assert (await client.get("/api/orders")).json()[0]["order_id"] == result[0]["order_id"]
 
     asyncio.run(scenario())
+
+
+def test_declining_a_pending_approval_has_a_deterministic_action():
+    conversation = Conversation(pending=preview("pending"))
+    turn = ChatTurn(conversation, ChatRequest(message="Nahi."), "request")
+    assert turn.action() == "decline"
+
+
+def test_explicit_hinglish_approval_requires_pending_preview():
+    message = ChatRequest(message="Haan, order confirm karo.")
+    assert ChatTurn(Conversation(), message, "empty").action() is None
+    assert ChatTurn(Conversation(pending=preview("pending")), message, "ready").action() == "confirm"
+
+
+def test_provider_context_keeps_small_grounded_results():
+    from backend.agent import model_tool_result
+
+    result = model_tool_result("search_restaurants", {"restaurants": [{
+        "name": "Example", "open_hours": "10:00-20:00", "price_band": 1,
+        "matching_dishes": [{"id": "A"}, {"id": "B"}, {"id": "C"}],
+    }]})
+    assert result == {"restaurants": [{"name": "Example", "matching_dishes": [{"id": "A"}, {"id": "B"}]}]}

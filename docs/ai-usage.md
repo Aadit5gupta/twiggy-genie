@@ -13,3 +13,5 @@ Engineering decisions included sharing one service between REST and MCP, using d
 Codex used the actual dataset audit, automated tests, official SDK smoke client and browser evidence where recorded. The 40-intent run recorded provider unavailability. The live model, hosted application, and public MCP verification need their own measured results.
 
 The entrant supplied requirements and corrected the submission deadline. Independent human code review and any subsequent human edits should be appended here as they happen.
+
+In the follow-up audit, Codex added direct MCP contract regressions and API-body tests, improved approval state handling, batched catalogue reads, and built account preflight, journey smoke, and resumable evaluation tooling. It also implemented current-meal suggestions from real catalogue rows. Verification includes local SQLite benchmarks and Chromium checks. Provider terms and free-tier setup were checked against official documentation. No live Gemini success or public deployment was recorded.

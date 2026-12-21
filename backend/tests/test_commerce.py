@@ -306,3 +306,36 @@ def test_cancellation_is_persistent_and_idempotent(service):
     clock.now += 200
     assert client.get(url, headers=auth).json() == cancelled
     assert client.post(f"{url}/cancel", headers=auth).json() == cancelled
+
+
+def test_meal_recommendations_use_ist_and_keep_profile_filters(service):
+    from datetime import UTC, datetime
+
+    from backend.policy import suits_meal
+
+    _, client, clock = service
+    clock.now = datetime(2026, 12, 21, 2, tzinfo=UTC).timestamp()
+    auth = token(client, diet="veg", allergens=["peanut"], budget=400)
+    response = client.get("/api/restaurants/recommend-now", headers=auth)
+    response.raise_for_status()
+    result = response.json()
+    assert result["meal_period"] == "breakfast"
+    assert result["restaurants"]
+    for restaurant in result["restaurants"]:
+        assert restaurant["city"] == "Bengaluru" and restaurant["is_open"]
+        for dish in restaurant["matching_dishes"]:
+            assert suits_meal(dish["name"], "breakfast")
+            assert dish["veg_type"] == "veg"
+            assert "peanut" not in dish["allergens"]
+            assert dish["price"] <= 400
+    clock.now += 12 * 3600
+    assert client.get("/api/restaurants/recommend-now", headers=auth).json()["meal_period"] == "dinner"
+
+
+@pytest.mark.parametrize("streamed", [False, True])
+def test_api_body_limit_applies_to_both_buffered_and_streamed_requests(service, streamed):
+    _, client, _ = service
+    body = b" " * (33 * 1024)
+    content = (body[index:index + 1024] for index in range(0, len(body), 1024)) if streamed else body
+    response = client.post("/api/eval/token", content=content, headers={"Content-Type": "application/json"})
+    error(response, "payload_too_large", 413)

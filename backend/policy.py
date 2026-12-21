@@ -1,5 +1,6 @@
 import math
 import re
+from datetime import datetime, timedelta, timezone
 
 from .models import Constraints
 
@@ -20,6 +21,28 @@ ALLERGEN_ALIASES = {
     "eggs": "egg", "prawn": "shellfish", "prawns": "shellfish", "shrimp": "shellfish",
 }
 CATALOGUE_ALLERGENS = {"peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"}
+IST = timezone(timedelta(hours=5, minutes=30), "IST")
+MEAL_DISH_TERMS = {
+    "breakfast": {"dosa", "idli", "upma", "paratha", "vada"},
+    "lunch": {"rice", "biryani", "thali", "khichdi", "salad", "bowl", "noodles", "bhature"},
+    "snacks": {"chaat", "pav", "puri", "vada", "dabeli", "roll", "chikki", "brownie"},
+    "dinner": {"biryani", "thali", "noodles", "rice", "curry", "masala", "makhani", "rogan", "chicken"},
+}
+
+
+def meal_period(timestamp):
+    hour = datetime.fromtimestamp(timestamp, IST).hour
+    if 5 <= hour < 11:
+        return "breakfast"
+    if 11 <= hour < 16:
+        return "lunch"
+    if 16 <= hour < 19:
+        return "snacks"
+    return "dinner"
+
+
+def suits_meal(name, period):
+    return bool(set(words(name)) & MEAL_DISH_TERMS[period])
 
 
 class CommerceError(Exception):
