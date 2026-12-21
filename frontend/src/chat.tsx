@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight, ArrowUp, ArrowUpRight, Banknote, Check, Clock3, Flame, Leaf, Loader2,
   ShieldCheck, Sparkles, Utensils, Zap,
@@ -6,6 +6,7 @@ import {
 import { money, type ChatAction, type ChatState, type Dish, type Order, type Preview, type ToolEvent } from './api'
 import { DishCard } from './commerce'
 import { Notice } from './ui'
+import { ReadReply, VoiceInput } from './voice'
 
 export type Turn = {
   id: string
@@ -59,6 +60,7 @@ export function Chat({ conversation, draft, busy, setDraft, send, add, openOrder
   const bottom = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const { turns, preview, state } = conversation
+  const [voiceStatus, setVoiceStatus] = useState('')
 
   useEffect(() => {
     if (turns.length) bottom.current?.scrollIntoView({ block: 'nearest' })
@@ -66,7 +68,7 @@ export function Chat({ conversation, draft, busy, setDraft, send, add, openOrder
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!busy && draft.trim()) send(draft.trim())
+    if (!busy && draft.trim()) { setVoiceStatus(''); send(draft.trim()) }
   }
 
   return (
@@ -111,12 +113,18 @@ export function Chat({ conversation, draft, busy, setDraft, send, add, openOrder
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
-                if (!busy && draft.trim()) send(draft.trim())
+                if (!busy && draft.trim()) { setVoiceStatus(''); send(draft.trim()) }
               }
             }}
             aria-label="Message Genie" placeholder="Ask Genie what’s good to eat…" maxLength={2400} />
+          {signedIn && <VoiceInput disabled={busy} onStatus={setVoiceStatus} onTranscript={(transcript) => {
+            const current = composer.current?.value.trim()
+            setDraft([current, transcript].filter(Boolean).join(' ').slice(0, 2400))
+            composer.current?.focus()
+          }} />}
           <button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Send message">{busy ? <Loader2 size={19} className="spin" /> : <ArrowUp size={21} />}</button>
         </form>
+        {voiceStatus && <p role="status" className="voice-status">{voiceStatus}</p>}
         <p className="composer-note"><ShieldCheck size={14} /> {signedIn ? 'You’ll review and confirm before any simulated order is placed.' : 'Sign in to chat with Genie and build your cart.'}</p>
       </div>
     </section>
@@ -141,6 +149,7 @@ function ChatTurn({ turn, pending, add, disabled, openOrder }: {
           <strong className="genie-name">Genie</strong>
           {!!turn.tools.length && <div className="tool-trace" aria-label="Tool activity">{turn.tools.map((tool, index) => <ToolTrace tool={tool} key={`${tool.name}-${index}`} />)}</div>}
           {turn.reply && <div className="reply">{turn.reply}</div>}
+          {turn.reply && !pending && !turn.error && <ReadReply text={turn.reply} />}
           {turn.error && turn.error !== turn.reply && <Notice>{turn.error}</Notice>}
           {!turn.reply && !turn.error && pending && <p className="loading-line"><Loader2 size={15} className="spin" /> Genie is working…</p>}
           {unique.length > 0 && !pending && !turn.error && <div className="dish-grid chat-dishes">

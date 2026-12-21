@@ -37,6 +37,8 @@ The Singapore service and database reduce network distance for the India-focused
 4. Sign up at Render using GitHub. In the **Hobby** workspace, select **New → Web Service → Git Provider** and grant access to the Twiggy repository. Select its deployment branch, **Docker**, **Singapore**, and the **Free** instance type. Leave the Dockerfile and context at repository root and select `/health` for the health check in **Advanced**. Choose the service name carefully because its included `onrender.com` address is the submission origin. Keep the workspace on free compute without a payment method. [Render Dashboard](https://dashboard.render.com/) · [Web Service setup](https://render.com/docs/web-services)
 5. In the service’s **Environment**, set `DATABASE_URL` to the Neon connection string for the same seeded database, `GEMINI_API_KEY` to the key from the Free project, and `GEMINI_MODEL=gemini-3.5-flash-lite`. The application keeps one worker and uses the container's loopback MCP address derived from Render’s `PORT`. A browser-origin MCP integration may need an explicit deployment origin policy. The server reads `TWIGGY_MCP_ORIGINS` for MCP requests that send an Origin header.
 
+The repository also includes a `render.yaml` for **New → Blueprint**. The Blueprint selects Free Docker and prompts for the two secrets on initial setup. Seed Neon first, and review the plan and region before applying it. [Render Blueprints](https://render.com/docs/blueprint-spec)
+
 The supplied shell is Zsh. The following seed command prompts without echoing the database URL. Run it with the project’s Python environment activated.
 
 ```zsh

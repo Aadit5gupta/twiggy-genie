@@ -76,7 +76,7 @@ python -m pytest -q
 python evals/run.py --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-The local run passed 67 Python tests. A separate PostgreSQL concurrency test runs with an isolated database in CI. The three Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation and a mobile layout. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The official-intent run reached the application for all 40 cases. **Zero completed with a live model** because credentials were unavailable. The [sanitized run report](evals/results/official-unconfigured.json) records those infrastructure failures. Live-model quality, latency, token usage and cost remain unmeasured.
+The local run passed 67 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Four Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, and draft-only dictation with a browser API test double. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The official-intent run reached the application for all 40 cases. **Zero completed with a live model** because credentials were unavailable. The [sanitized run report](evals/results/official-unconfigured.json) records those infrastructure failures. Live-model quality, latency, token usage and cost remain unmeasured.
 
 The [dataset audit](docs/dataset.md) documents inconsistent inputs, including two named requests with no matching catalogue item. The evaluator stores a machine-readable report and labels infrastructure failures separately. Leave `--include-traces` off for a distributable report because traces can contain supplied data and user input.
 
@@ -100,6 +100,7 @@ See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/
 - The external MCP server enforces a preview ID and separate high-value approval where applicable. The human approval event belongs to the external client's UI.
 - Delivery is simulated. Allergen checks use catalogue labels and cannot verify kitchen handling.
 - The language model has an adapter and test doubles. Live native tool calling, Hinglish quality, and official-intent metrics remain unverified until a free model key is configured.
+- Browser dictation and read-aloud use Web Speech where supported. Automated tests check draft-only dictation and text fallback. Physical microphone, speech service and speaker output remain unverified.
 - The competition requires genuine commits across five days. Today's commits cover one day.
 
 Read the [submission description](docs/submission.txt) and the [verification report](docs/verification.md) before submitting.

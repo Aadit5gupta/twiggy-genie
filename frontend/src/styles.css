@@ -308,3 +308,8 @@ dialog::backdrop { background: #211a1459; }
 .memory-panel dt { font-weight: 700; }
 .memory-panel dd { margin: 0; }
 .demo-button { min-height: 35px; }
+
+.voice-button { width: 32px; height: 32px; }
+.voice-button.listening { color: var(--accent); background: var(--pale); }
+.voice-status { text-align: center; color: var(--green); font-size: 12px; margin-top: 6px; }
+.read-reply { display: flex; align-items: center; justify-self: start; gap: 5px; color: var(--muted); font-size: 11px; }

@@ -100,3 +100,42 @@ test('guest demo opens in a fresh isolated session', async ({ page }) => {
   await page.getByRole('button', { name: 'Order history', exact: true }).click()
   await expect(page.getByText('No orders yet', { exact: true })).toBeVisible()
 })
+
+test('voice recognition fills a draft and unsupported browsers keep text input', async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'SpeechRecognition', {
+      value: class {
+        onresult?: (event: { results: { transcript: string }[][] }) => void
+        onend?: () => void
+        start() {
+          window.setTimeout(() => {
+            this.onresult?.({ results: [[{ transcript: 'yes' }]] })
+            this.onend?.()
+          }, 10)
+        }
+        stop() {}
+        abort() {}
+      },
+      configurable: true,
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try demo', exact: true }).click()
+  await page.getByRole('button', { name: 'Dictate message' }).click()
+  await expect(page.getByRole('textbox', { name: 'Message Genie' })).toHaveValue('yes')
+  await expect(page.getByText('Review your dictated message before sending.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What are you craving today?' })).toBeVisible()
+
+  const noVoice = await browser.newPage()
+  await noVoice.addInitScript(() => {
+    Object.defineProperty(window, 'SpeechRecognition', { value: undefined })
+    Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined })
+  })
+  await noVoice.goto(new URL('/', page.url()).toString())
+  await noVoice.getByRole('button', { name: 'Try demo', exact: true }).click()
+  await expect(noVoice.getByRole('button', { name: 'Bengaluru' })).toBeVisible()
+  await expect(noVoice.getByRole('button', { name: 'Dictate message' })).toHaveCount(0)
+  await noVoice.getByRole('textbox', { name: 'Message Genie' }).fill('What is on the menu?')
+  await expect(noVoice.getByRole('button', { name: 'Send message' })).toBeEnabled()
+  await noVoice.close()
+})

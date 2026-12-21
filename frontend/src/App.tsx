@@ -387,7 +387,7 @@ export default function App() {
           </div>
         </header>
         {accountError && <div className="workspace-notice"><Notice>{accountError}</Notice></div>}
-        {page === 'chat' && <Chat conversation={conversation} busy={interactionBusy} draft={draft} setDraft={setDraft} send={(message, action, previewRef) => { void send(message, action, previewRef) }}
+        {page === 'chat' && <Chat key={conversation.id} conversation={conversation} busy={interactionBusy} draft={draft} setDraft={setDraft} send={(message, action, previewRef) => { void send(message, action, previewRef) }}
           add={(dishId) => { void changeCart({ type: 'add', dishId, quantity: 1 }) }} openOrder={showOrder} signedIn={Boolean(token)} />}
         {page === 'profile' && (accountLoading ? <p className="loading-line content-page" role="status">Loading preferences…</p> : <ProfileForm profile={profile ?? undefined} onboarding={onboarding} token={token} onSave={saved} onError={handleAuthError} />)}
         {page === 'explore' && <RestaurantExplore token={token} onChange={(change) => { void changeCart(change) }} disabled={interactionBusy} onError={handleAuthError} />}
