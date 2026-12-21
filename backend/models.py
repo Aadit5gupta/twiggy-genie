@@ -15,6 +15,8 @@ class Input(BaseModel):
 
 
 class Credentials(Input):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+
     email: Annotated[str, Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     password: Annotated[str, Field(min_length=8, max_length=128)]
 

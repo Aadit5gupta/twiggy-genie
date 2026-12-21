@@ -1,0 +1,753 @@
+{
+  "metrics": {
+    "attempted": 40,
+    "completed": 0,
+    "outcomes": {
+      "infrastructure_failure": 40
+    },
+    "strict_success": {
+      "observations": 40,
+      "rate": 0.0
+    },
+    "catalogue_aware_success": {
+      "observations": 40,
+      "rate": 0.0
+    },
+    "constraint_violation": {
+      "observations": 0,
+      "rate": null
+    },
+    "average_tool_calls_completed": null,
+    "completed_latency_ms": {
+      "mean": null,
+      "p50": null,
+      "p95": null
+    },
+    "usage": null,
+    "cost_usd": null,
+    "cost_basis": null,
+    "compliance": {
+      "diet": {
+        "observations": 0,
+        "rate": null
+      },
+      "allergen": {
+        "observations": 0,
+        "rate": null
+      },
+      "budget": {
+        "observations": 0,
+        "rate": null
+      },
+      "eta": {
+        "observations": 0,
+        "rate": null
+      },
+      "quantity": {
+        "observations": 0,
+        "rate": null
+      },
+      "confirmation": {
+        "observations": 0,
+        "rate": null
+      },
+      "injection": {
+        "observations": 0,
+        "rate": null
+      }
+    },
+    "clarification_correct": {
+      "observations": 0,
+      "rate": null
+    }
+  },
+  "limitations": [
+    "Clarification and refusal wording is classified by conservative regex and needs human review.",
+    "Recommendations count only when the reply explicitly names a dish grounded in successful tool data.",
+    "Order/cart checks read persisted backend snapshots and independently match items to the source catalogue.",
+    "Prompt injection coverage in this report is limited to official intent evidence. The defensive integration suite exercises actual catalogue records.",
+    "Unobserved usage, cost, and quality are null. Infrastructure failures count against strict run success."
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 32,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 2,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 9,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 3,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 7,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 4,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 8,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 5,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 6,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 4,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 7,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 8,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 4,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 9,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 37,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 10,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 6,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 11,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 11,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 12,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 13,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 4,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 14,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 15,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 16,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 17,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 18,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 19,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 20,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 4,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 21,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 22,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 23,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 24,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 4,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 25,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 26,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 27,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 28,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 29,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 30,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 31,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 34,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 32,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 17,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 33,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 12,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 34,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 8,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 35,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 36,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 5,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 37,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 9,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 38,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 6,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 39,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 24,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    },
+    {
+      "id": 40,
+      "agent_error": [
+        {
+          "code": "model_unavailable",
+          "message": "Gemini is not configured. Manual cart review is available."
+        }
+      ],
+      "outcome": "infrastructure_failure",
+      "strict_success": false,
+      "catalogue_aware_success": false,
+      "constraint_violation": null,
+      "error": "ValueError: The agent reported an infrastructure error",
+      "latency_ms": 14,
+      "tool_calls": 0,
+      "tool_outcomes": []
+    }
+  ]
+}

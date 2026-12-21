@@ -9,6 +9,7 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
@@ -67,6 +68,14 @@ def create_app(database=None, *, clock=None):
     async def business_error(_, exc):
         headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None
         return JSONResponse({"detail": exc.result()}, status_code=exc.status, headers=headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_, exc):
+        details = [
+            {"loc": violation["loc"], "msg": violation["msg"], "type": violation["type"]}
+            for violation in exc.errors()
+        ]
+        return JSONResponse({"detail": details}, status_code=422)
 
     @app.middleware("http")
     async def request_metadata(request, call_next):

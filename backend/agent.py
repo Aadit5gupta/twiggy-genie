@@ -20,6 +20,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
 LOGGER = logging.getLogger("twiggy.agent")
 MODEL_DEFAULT = "gemini-3.5-flash-lite"
@@ -71,6 +72,7 @@ class ChatRequest(BaseModel):
         default="default", min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$"
     )
     action: Literal["preview", "confirm", "approve_high_total", "confirm_cancel"] | None = None
+    preview_ref: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 
 @dataclass
@@ -78,6 +80,10 @@ class Pending:
     confirmation_id: str
     preview: dict[str, Any]
     approval_id: str | None = None
+    reference: str = field(default_factory=lambda: uuid4().hex)
+
+    def for_browser(self):
+        return {**self.preview, "preview_ref": self.reference, "extra_approved": self.approval_id is not None}
 
 
 @dataclass
@@ -296,7 +302,10 @@ class ChatTurn:
                 return
             name, args = "cancel_order", {"order_id": session.cancellation_id}
             session.cancellation_id = None
-        elif not pending or pending is not self.offered_preview:
+        elif (
+            not pending or pending is not self.offered_preview
+            or (self.request.preview_ref is not None and self.request.preview_ref != pending.reference)
+        ):
             yield self.reply("Review a fresh order preview before approving or confirming an order.")
             return
         elif action == "approve_high_total":
@@ -327,12 +336,13 @@ class ChatTurn:
             yield event("state", {"state": "FAILED"})
             yield self.reply(public_payload.get("message") or "The commerce request could not be completed.")
         elif name == "preview_order" and self.accept_preview(payload):
-            yield event("preview", self.session.pending.preview)
+            yield event("preview", self.session.pending.for_browser())
             yield event("state", {"state": self.preview_state()})
             yield self.reply(self.preview_text())
         elif name == "approve_high_value_order" and pending and isinstance(payload.get("approval_id"), str):
             pending.approval_id = payload["approval_id"]
-            yield event("preview", {**pending.preview, "extra_approved": True})
+            pending.reference = uuid4().hex
+            yield event("preview", pending.for_browser())
             yield event("state", {"state": "AWAITING_CONFIRMATION"})
             yield self.reply("Higher total approved. Confirm once more to place the order.")
         elif name in {"place_order", "cancel_order"}:
@@ -413,7 +423,7 @@ class ChatTurn:
                         if name in WRITES and not error:
                             cached_mutations[fingerprint] = payload
                         if not error and name == "preview_order" and self.accept_preview(payload):
-                            yield event("preview", self.session.pending.preview)
+                            yield event("preview", self.session.pending.for_browser())
                             yield event("state", {"state": self.preview_state()})
                         if not error and name == "request_cancel_order":
                             order_id = args.get("order_id")
@@ -439,13 +449,14 @@ class ChatTurn:
 
 def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
     sessions: OrderedDict[tuple[str, str], Conversation] = OrderedDict()
+    model_slots = asyncio.Semaphore(8)
 
     @app.post("/api/chat")
     async def chat(request: ChatRequest, authorization: str = Header(default="")) -> StreamingResponse:
         scheme, _, token = authorization.partition(" ")
         if scheme.casefold() != "bearer" or not token:
             raise HTTPException(401, detail="An authenticated bearer token is required.")
-        user_id = authenticate(token)
+        user_id = await run_in_threadpool(authenticate, token)
         if not request.message.strip():
             raise HTTPException(422, detail="Enter a message to continue.")
 
@@ -487,7 +498,7 @@ def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
                                 async for chunk in turn.explicit_action(mcp, action):
                                     yield chunk
                             else:
-                                async with httpx.AsyncClient(timeout=25) as http:
+                                async with model_slots, httpx.AsyncClient(timeout=25) as http:
                                     provider = Gemini(http, model_key, os.getenv("GEMINI_MODEL", MODEL_DEFAULT))
                                     async for chunk in turn.model_turn(mcp, provider):
                                         yield chunk
