@@ -43,15 +43,15 @@ Sign in with the printed email and password. Use synthetic delivery data in demo
 Create a fresh evaluation identity. The response contains exactly `{"token":"..."}`. No registration is needed.
 
 ```sh
-curl -sS http://127.0.0.1:8000/api/eval/token \
+curl -fsS https://twiggy-genie-gfap.onrender.com/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
-Use **Streamable HTTP** at `http://127.0.0.1:8000/mcp`. Send `Authorization: Bearer <token>` on every MCP request. The [SDK smoke script](scripts/mcp_smoke.py) initializes a real client and verifies a complete order:
+Use **Streamable HTTP** at `https://twiggy-genie-gfap.onrender.com/mcp`. Send `Authorization: Bearer <token>` on every MCP request. The [SDK smoke script](scripts/mcp_smoke.py) initializes a real client and verifies a complete order:
 
 ```sh
-python scripts/mcp_smoke.py http://127.0.0.1:8000
+python scripts/mcp_smoke.py https://twiggy-genie-gfap.onrender.com --timeout 120
 ```
 
 | Mandatory tool | Typical arguments |
@@ -79,9 +79,11 @@ python -m evals.agent_smoke --base-url http://127.0.0.1:8000
 python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-The local run passed 81 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. A subsequent targeted public retest passed all six selected cases. English checkout with edits, clarification, and Hinglish checkout all passed separately on the public Render service with Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
+The local run passed 88 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. A subsequent targeted public retest passed all six selected cases. English checkout with edits, clarification, and Hinglish checkout all passed separately on the public Render service with Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
 
-The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory.
+The **full public Render run** attempted 40 official cases and completed 36. The reviewed score was **31/40 strict (77.5%)** and **35/40 catalogue-aware (87.5%)**, with zero detected constraint violations among completed cases. Four cases were interrupted by provider quota. Completed cases averaged 3.89 tools and had 11.46 s P50 and 46.88 s P95 latency. The retained attempts reported 629,733 tokens. The project used the Free tier, as recorded in the [public evaluation evidence](evals/results/render-dec23-summary.json).
+
+The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory. Use `--regrade-from` with a saved trace to apply evaluator fixes without calling Gemini again.
 
 | Milestone | Status |
 | --- | --- |

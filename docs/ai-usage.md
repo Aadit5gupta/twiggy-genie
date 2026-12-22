@@ -15,3 +15,5 @@ Codex used the actual dataset audit, automated tests, official SDK smoke client 
 The entrant supplied requirements and corrected the submission deadline. Independent human code review and any subsequent human edits should be appended here as they happen.
 
 In the follow-up audit, Codex added direct MCP contract regressions and API-body tests, improved approval state handling, batched catalogue reads, and built account preflight, journey smoke, and resumable evaluation tooling. It also implemented current-meal suggestions from real catalogue rows. Verification includes local SQLite benchmarks and Chromium checks. Provider terms and free-tier setup were checked against official documentation. No live Gemini success or public deployment was recorded.
+
+The 23 December work used real Gemini outputs to identify catalogue-grounding issues, added reproducible offline review, verified public MCP, order event streaming, cold wake-up and high-value approval, and added bounded provider quota recovery. The official public report preserves completed-case metrics and provider failures.

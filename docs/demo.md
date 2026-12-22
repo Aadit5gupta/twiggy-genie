@@ -1,6 +1,6 @@
 # Three-minute walkthrough
 
-Use the live application when remote smoke checks pass. For local rehearsal, sign up with a new account, open the profile and save Bengaluru, a synthetic address, vegetarian diet, a peanut allergy and a ₹750 default budget. Leave coordinates blank for the Bengaluru city-centre ETA. Start with an empty cart.
+Start with the [public application](https://twiggy-genie-gfap.onrender.com/) in a fresh Incognito window. For local rehearsal, sign up with a new account, open the profile and save Bengaluru, a synthetic address, vegetarian diet, a peanut allergy and a ₹750 default budget. Leave coordinates blank for the Bengaluru city-centre ETA. Start with an empty cart.
 
 | Time | Show |
 | --- | --- |
@@ -13,8 +13,8 @@ Use the live application when remote smoke checks pass. For local rehearsal, sig
 | 2:40–3:00 | Show the generated evaluation report. Point out the number of successful model-driven cases and any infrastructure or catalogue failures exactly as measured. |
 
 ```sh
-python scripts/mcp_smoke.py http://127.0.0.1:8000
-python evals/run.py --base-url http://127.0.0.1:8000 --limit 40
+python scripts/mcp_smoke.py https://twiggy-genie-gfap.onrender.com --timeout 120
+python -m evals.run --base-url https://twiggy-genie-gfap.onrender.com --limit 40 --interval 10
 ```
 
 Use actual output from the current application. When provider access is unavailable, the standalone MCP ordering flow still demonstrates authentication, catalogue enforcement and confirmation. Report natural-language evaluation as blocked until real provider calls succeed.

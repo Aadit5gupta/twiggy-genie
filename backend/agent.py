@@ -63,6 +63,8 @@ Use exact dish and restaurant names for targeted search. Ask one clarifying ques
 
 On the catalogue spice scale, interpret a plain request for spicy food as levels 4–5 and mild food as levels 0–2. Use the user's exact range if they give one. Use the same bounds for search and basket changes.
 
+When the user asks for dessert, use the catalogue cuisine Desserts instead of a meal-period filter. Treat two empty searches with correctly expressed filters as evidence that the catalogue has no match. State which requirement could not be met, and ask before changing the user's budget, cuisine or city. Avoid repeatedly searching with near-identical filters or guessing cuisine names.
+
 If the request gives no dish, meal type, cuisine or meaningful preference, ask a useful question before searching. When search_restaurants already returns a suitable matching dish ID, use that ID without also fetching its menu. If a requested dish is blocked by an allergy or diet, explain and propose only a verified safe alternative; leave the basket unchanged until the user agrees.
 
 For a clear request to get, add or order food, search, add the requested quantities and preview. If the user delegates dish selection and supplies meaningful requirements such as meal type and dietary preferences, choose a matching dish and preview it. Use meal_period for meal types such as lunch. For discovery or recommendations without an ordering request, give real options from search first. For cart edits, inspect the cart when continuity is unclear; an empty cart with "make it two" needs a question. Searches for replacements should set use_cart_constraints so existing hard requirements still apply. Use set-quantity, not additive updates. If replace_cart_item is available, prefer its atomic replacement. Do not clear a cart to switch restaurants without asking. End an ordering or edit turn with preview_order after successful cart changes. If preview is absent, don't say the order is ready for confirmation. A preview is not an order; wait for user confirmation through the app. For an order over ₹2,000, ask for explicit approval of the exact total before final order confirmation.
@@ -108,15 +110,47 @@ class ProviderError(Exception):
     pass
 
 
+def gemini_retry_delay(response: httpx.Response, attempt: int) -> float | None:
+    if attempt >= 2:
+        return None
+    if response.status_code in {502, 503, 504}:
+        return 0.7 * 2 ** attempt
+    if response.status_code != 429 or attempt != 0:
+        return None
+    try:
+        details = response.json()["error"].get("details", [])
+        limited = [
+            str(violation.get("quotaId", ""))
+            for detail in details for violation in detail.get("violations", [])
+        ]
+        if any("perday" in name.casefold() for name in limited):
+            return None
+        delay = response.headers.get("retry-after") or next(
+            (detail["retryDelay"].removesuffix("s") for detail in details if "retryDelay" in detail),
+            "",
+        )
+        seconds = float(delay)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+    return max(0.7, seconds) if 0 <= seconds <= 8 else None
+
+
 class Gemini:
     """Gemini native generateContent function calls and observed token usage."""
 
-    def __init__(self, client: httpx.AsyncClient, key: str, model: str):
+    def __init__(self, client: httpx.AsyncClient, key: str, model: str, fallback_model: str | None = None):
         self.client = client
         self.key = key
-        self.model = model.removeprefix("models/")
-        if not re.fullmatch(r"[a-zA-Z0-9._-]+", self.model):
+        self.model = self._model_name(model)
+        self.fallback_model = self._model_name(fallback_model) if fallback_model else None
+        self.has_generation = False
+
+    @staticmethod
+    def _model_name(value: str) -> str:
+        model = value.removeprefix("models/")
+        if not re.fullmatch(r"[a-zA-Z0-9._-]+", model):
             raise ProviderError("The configured Gemini model name is invalid.")
+        return model
 
     async def generate(
         self, contents: list[dict], declarations: list[dict]
@@ -137,15 +171,20 @@ class Gemini:
             }
             for attempt in range(3):
                 response = await self.client.post(url, headers={"x-goog-api-key": self.key}, json=request)
-                if response.status_code not in {502, 503, 504} or attempt == 2:
+                delay = gemini_retry_delay(response, attempt)
+                if delay is None:
                     break
                 LOGGER.info("gemini_retry status=%s attempt=%s", response.status_code, attempt + 1)
-                await asyncio.sleep(0.7 * 2 ** attempt)
+                await asyncio.sleep(delay)
             response.raise_for_status()
             body = response.json()
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             if status == 429:
+                if not self.has_generation and self.fallback_model and self.fallback_model != self.model:
+                    LOGGER.info("gemini_fallback primary=%s secondary=%s", self.model, self.fallback_model)
+                    self.model, self.fallback_model = self.fallback_model, None
+                    return await self.generate(contents, declarations)
                 raise ProviderError("Gemini's current quota is exhausted. Try again later.") from exc
             if status in {401, 403, 404}:
                 raise ProviderError(f"Gemini access is unavailable for the configured model (HTTP {status}).") from exc
@@ -156,6 +195,7 @@ class Gemini:
         content = candidates[0].get("content", {}) if candidates else {}
         if not content.get("parts"):
             raise ProviderError("Gemini did not return a usable reply. Try rephrasing your request.")
+        self.has_generation = True
         return content, body.get("usageMetadata")
 
 
@@ -189,6 +229,8 @@ def sanitize(value: Any, *, model: bool = False, depth: int = 0) -> Any:
 def model_tool_result(name: str, payload: dict) -> dict:
     result = sanitize(payload, model=True)
     if name == "search_restaurants":
+        if result.get("restaurants") == []:
+            result["message"] = "No catalogue items matched the supplied filters."
         for restaurant in result.get("restaurants", []):
             for key in ("open_hours", "price_band"):
                 restaurant.pop(key, None)
@@ -258,6 +300,7 @@ class ChatTurn:
         self.offered_cancellation = session.cancellation_id
         self.iterations = 0
         self.calls = 0
+        self.model_name: str | None = None
         self.usage: dict[str, int] = {}
         self.replied = False
 
@@ -400,6 +443,7 @@ class ChatTurn:
         for _ in range(MAX_ITERATIONS):
             self.iterations += 1
             content, usage = await provider.generate(contents, declarations)
+            self.model_name = provider.model
             add_usage(self.usage, usage)
             calls = [
                 part["functionCall"] for part in content["parts"]
@@ -544,6 +588,7 @@ def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
                                     async with model_slots:
                                         provider = Gemini(
                                             app.state.gemini_http, model_key, os.getenv("GEMINI_MODEL", MODEL_DEFAULT),
+                                            os.getenv("GEMINI_FALLBACK_MODEL"),
                                         )
                                         try:
                                             async for chunk in turn.model_turn(mcp, provider):
@@ -579,6 +624,7 @@ def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
                     "conversation_id": request.conversation_id,
                     "iterations": turn.iterations,
                     "tool_calls": turn.calls,
+                    "model": turn.model_name,
                     "usage": turn.usage or None,
                 })
             finally:

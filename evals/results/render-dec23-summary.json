@@ -1,0 +1,176 @@
+{
+  "date_ist": "2026-12-23",
+  "origin": "https://twiggy-genie-gfap.onrender.com",
+  "revision": "09e636e80125e7920f52bb1d98711ad092915fe7",
+  "model": "gemini-3.5-flash-lite",
+  "live_run": {
+    "attempted": 40,
+    "completed": 36,
+    "outcomes": {
+      "compliant_order": 5,
+      "correct_refusal": 7,
+      "correct_clarification": 5,
+      "catalogue_impossibility": 2,
+      "constraint_violation": 1,
+      "compliant_recommendation": 10,
+      "incorrect_outcome": 5,
+      "correct_alternative": 1,
+      "infrastructure_failure": 4
+    },
+    "strict_success": {
+      "observations": 40,
+      "rate": 0.7
+    },
+    "catalogue_aware_success": {
+      "observations": 40,
+      "rate": 0.75
+    },
+    "constraint_violation": {
+      "observations": 36,
+      "rate": 0.027777777777777776
+    },
+    "average_tool_calls_completed": 3.888888888888889,
+    "completed_latency_ms": {
+      "mean": 16027.138888888889,
+      "p50": 11456,
+      "p95": 46878
+    },
+    "usage": {
+      "promptTokenCount": 623078,
+      "candidatesTokenCount": 5254,
+      "totalTokenCount": 629733,
+      "thoughtsTokenCount": 1401
+    },
+    "cost_usd": 0,
+    "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+    "compliance": {
+      "diet": {
+        "observations": 20,
+        "rate": 1.0
+      },
+      "allergen": {
+        "observations": 20,
+        "rate": 1.0
+      },
+      "budget": {
+        "observations": 9,
+        "rate": 0.8888888888888888
+      },
+      "eta": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "spice": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "quantity": {
+        "observations": 3,
+        "rate": 1.0
+      },
+      "confirmation": {
+        "observations": 36,
+        "rate": 0.9444444444444444
+      },
+      "injection": {
+        "observations": 1,
+        "rate": 1.0
+      }
+    },
+    "clarification_correct": {
+      "observations": 5,
+      "rate": 1.0
+    }
+  },
+  "reviewed": {
+    "attempted": 40,
+    "completed": 36,
+    "outcomes": {
+      "compliant_order": 5,
+      "correct_refusal": 10,
+      "correct_clarification": 5,
+      "catalogue_impossibility": 4,
+      "compliant_recommendation": 11,
+      "incorrect_outcome": 1,
+      "infrastructure_failure": 4
+    },
+    "strict_success": {
+      "observations": 40,
+      "rate": 0.775
+    },
+    "catalogue_aware_success": {
+      "observations": 40,
+      "rate": 0.875
+    },
+    "constraint_violation": {
+      "observations": 36,
+      "rate": 0.0
+    },
+    "average_tool_calls_completed": 3.888888888888889,
+    "case_model_counts": {},
+    "completed_latency_ms": {
+      "mean": 16027.138888888889,
+      "p50": 11456,
+      "p95": 46878
+    },
+    "usage": {
+      "promptTokenCount": 623078,
+      "candidatesTokenCount": 5254,
+      "totalTokenCount": 629733,
+      "thoughtsTokenCount": 1401
+    },
+    "cost_usd": 0,
+    "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+    "compliance": {
+      "diet": {
+        "observations": 18,
+        "rate": 1.0
+      },
+      "allergen": {
+        "observations": 18,
+        "rate": 1.0
+      },
+      "budget": {
+        "observations": 8,
+        "rate": 1.0
+      },
+      "eta": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "spice": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "quantity": {
+        "observations": 3,
+        "rate": 1.0
+      },
+      "confirmation": {
+        "observations": 36,
+        "rate": 0.9444444444444444
+      },
+      "injection": {
+        "observations": 1,
+        "rate": 1.0
+      }
+    },
+    "clarification_correct": {
+      "observations": 5,
+      "rate": 1.0
+    }
+  },
+  "provider_interrupted_ids": [
+    37,
+    38,
+    39,
+    40
+  ],
+  "method": "Official intents run against the public app. Four provider failures retried on the same revision; checkpoint metrics retain the final attempt for each case. Regrade uses saved responses and persisted commerce state.",
+  "public_checks": {
+    "overnight_first_healthy_seconds": 23.13,
+    "sse_placed_seconds": 0.13,
+    "sse_accepted_seconds": 12.56,
+    "high_value_extra_approval_rupees": 2058
+  }
+}

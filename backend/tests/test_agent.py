@@ -200,3 +200,57 @@ def test_gemini_retries_a_transient_response_before_returning_tool_call(monkeypa
     assert len(calls) == 2
     assert answer["parts"][0]["functionCall"]["name"] == "view_cart"
     assert usage["totalTokenCount"] == 12
+
+
+def test_empty_catalogue_search_has_model_guidance():
+    from backend.agent import model_tool_result
+
+    empty = model_tool_result("search_restaurants", {"restaurants": []})
+    assert empty["restaurants"] == []
+    assert "No catalogue items matched" in empty["message"]
+
+
+def test_quota_retry_respects_short_delay_and_never_retries_a_daily_limit():
+    import httpx
+
+    from backend.agent import gemini_retry_delay
+
+    short = httpx.Response(429, json={"error": {"details": [{"retryDelay": "2.5s"}]}})
+    daily = httpx.Response(429, json={"error": {"details": [
+        {"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel"}]}, {"retryDelay": "2s"},
+    ]}})
+    assert gemini_retry_delay(short, 0) == 2.5
+    assert gemini_retry_delay(short, 1) is None
+    assert gemini_retry_delay(daily, 0) is None
+
+
+def test_model_fallback_only_before_a_successful_generation():
+    import httpx
+    import pytest
+
+    from backend.agent import Gemini, ProviderError
+
+    async def scenario(fail_first):
+        requests = []
+
+        def http_reply(request):
+            requests.append(request.url.path)
+            if len(requests) == 2 - int(fail_first):
+                return httpx.Response(429, json={"error": {"details": []}})
+            return httpx.Response(200, json={
+                "candidates": [{"content": {"parts": [{"text": "OK"}]}}],
+            })
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(http_reply)) as http:
+            model = Gemini(http, "test-only", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+            await model.generate([], [])
+            if fail_first:
+                assert model.model == "gemini-3.1-flash-lite"
+                assert len(requests) == 2
+            else:
+                with pytest.raises(ProviderError, match="quota"):
+                    await model.generate([], [])
+                assert all("gemini-3.5-flash-lite" in url for url in requests)
+
+    asyncio.run(scenario(True))
+    asyncio.run(scenario(False))

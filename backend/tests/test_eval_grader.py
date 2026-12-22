@@ -53,3 +53,63 @@ def test_checkout_grades_the_persisted_variant_not_a_similarly_named_search_hit(
     assert result["outcome"] == "compliant_order"
     assert result["checks"]["spice"]
     assert not result["constraint_violation"]
+
+
+def test_recommendation_grades_only_the_quoted_variant():
+    from evals.run import mentioned_hits
+
+    dishes = [
+        {"id": "D1", "name": "Lemon Rice", "price": 409},
+        {"id": "D2", "name": "Lemon Rice", "price": 272},
+        {"id": "D3", "name": "Masala Dosa", "price": 419},
+        {"id": "D4", "name": "Masala Dosa (Large)", "price": 272},
+    ]
+    events = [
+        {"event": "tool", "data": {"name": "get_menu", "status": "completed", "output": {"dishes": dishes}}},
+        {"event": "message", "data": {"text": "1. **Masala Dosa (Large)** – ₹272\n2. **Lemon Rice** – ₹272"}},
+    ]
+    assert [(dish["id"], dish["price"]) for dish in mentioned_hits(events)] == [("D4", 272), ("D2", 272)]
+
+
+def test_grounded_unavailability_with_adverb_is_a_refusal():
+    first_events = [
+        {"event": "tool", "data": {
+            "name": "search_restaurants", "status": "completed", "output": {"restaurants": []},
+        }},
+        {"event": "message", "data": {"text": "That cuisine isn't currently available in your area."}},
+    ]
+    result = intent_judgment(
+        {"text": "Find a specific cuisine", "profile": {"diet": "veg", "city": "Pune"},
+         "expect": {"refuse_or_alternative": True}},
+        first_events, [], {"cart": {"items": []}, "orders": []}, {"orders": []}, {}, {},
+    )
+    assert result["outcome"] == "correct_refusal"
+
+
+def test_quoted_price_can_resolve_an_abbreviated_variant_name():
+    from evals.run import mentioned_hits
+
+    events = [
+        {"event": "tool", "data": {"name": "get_menu", "status": "completed", "output": {"dishes": [
+            {"id": "D1", "name": "Salad", "price": 140},
+            {"id": "D2", "name": "Salad (Large)", "price": 190},
+        ]}}},
+        {"event": "message", "data": {"text": "**Salad** — ₹190"}},
+    ]
+    assert [(dish["id"], dish["price"]) for dish in mentioned_hits(events)] == [("D2", 190)]
+
+
+def test_quote_without_a_matching_catalogue_price_remains_a_violation():
+    dish = {"id": "D1", "name": "Salad", "price": 140, "restaurant_id": "R1",
+            "veg_type": "veg", "jain_friendly": False, "allergens": []}
+    first_events = [
+        {"event": "tool", "data": {"name": "get_menu", "status": "completed", "output": {"dishes": [dish]}}},
+        {"event": "message", "data": {"text": "Salad is ₹100."}},
+    ]
+    result = intent_judgment(
+        {"text": "Find lunch", "profile": {"diet": "veg", "city": "Pune"}, "expect": {}},
+        first_events, [], {"cart": {"items": []}, "orders": []}, {"orders": []},
+        {"D1": dish}, {"R1": {"city": "Pune", "is_open": True}},
+    )
+    assert result["outcome"] == "constraint_violation"
+    assert not result["checks"]["catalogue"]

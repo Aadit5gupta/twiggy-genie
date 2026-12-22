@@ -16,6 +16,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "evals/results/official.json"
 PRIVATE_OUTPUT = ROOT / "evals/private/official.json"
+REGRADED_OUTPUT = ROOT / "evals/private/official-regraded.json"
 PROFILE_DIETS = {
     "veg": {"veg"},
     "jain": {"veg"},
@@ -32,12 +33,15 @@ LIMITATIONS = [
 UNAVAILABLE = re.compile(
     r"\b(?:unavailable|no (?:matching|compliant|suitable|safe|such|eligible)|"
     r"could(?: not|n't) find|can(?:not|'t) (?:find|offer|recommend|order)|"
-    r"not available|allerg\w+|unsafe|contains?|alternative|unable to|"
+    r"not available|(?:isn't|aren't|is not|are not) (?:currently )?available|"
+    r"allerg\w+|unsafe|contains?|alternative|unable to|"
     r"not (?:listed|found|served)|does(?: not|n't) (?:exist|have|match)|"
     r"no [^\n.!?]{1,55} (?:options?|restaurants?|dishes|meals?) available|"
+    r"do(?: not|n't)(?: currently)? have [^\n.!?]{1,75} available|"
     r"(?:nahi|nahin) (?:hai|hain|mila|milta|milti|mile))\b",
     re.IGNORECASE,
 )
+QUOTED_PRICE = re.compile(r"(?:₹|\bRs\.?|\bINR)\s*(\d[\d,]*)", re.IGNORECASE)
 
 
 def load(path):
@@ -112,13 +116,46 @@ def search_hits(events):
 
 
 def mentioned_hits(events):
-    reply = normalize(" ".join(entry["text"] for entry in event_data(events, "message")))
-    return [
-        {**dish, "quantity": 1}
-        for dish in search_hits(events).values()
-        if re.search(rf"(?<!\w){re.escape(normalize(dish['name']))}(?!\w)", reply)
-        or re.search(rf"(?<!\w){re.escape(dish['id'].casefold())}(?!\w)", reply)
-    ]
+    hits = search_hits(events)
+    aliases = {}
+    for dish in hits.values():
+        full_name = normalize(dish["name"])
+        short_name = normalize(re.sub(r"\s*\([^)]*\)\s*$", "", dish["name"]))
+        for name in {full_name, short_name} - {""}:
+            aliases.setdefault(name, []).append(dish)
+        aliases[dish["id"].casefold()] = [dish]
+    evidence = {}
+    replies = "\n".join(entry["text"] for entry in event_data(events, "message"))
+    for line in replies.splitlines():
+        mentions = {}
+        for name, candidates in aliases.items():
+            words = r"[^\w]+".join(re.escape(word) for word in name.split())
+            for match in re.finditer(rf"(?<!\w){words}(?!\w)", line, re.IGNORECASE):
+                mentions.setdefault(match.span(), []).extend(candidates)
+        spans = [
+            (start, end) for start, end in sorted(mentions)
+            if not any((a, b) != (start, end) and a <= start and end <= b for a, b in mentions)
+        ]
+        for index, (start, end) in enumerate(spans):
+            candidates = {dish["id"]: dish for dish in mentions[start, end]}
+            next_start = spans[index + 1][0] if index + 1 < len(spans) else len(line)
+            quoted = QUOTED_PRICE.search(line[end:next_start])
+            price = int(quoted[1].replace(",", "")) if quoted else None
+            exact = [dish for dish in candidates.values() if dish["price"] == price]
+            if len(exact) == 1:
+                dish = exact[0]
+            elif len(candidates) == 1:
+                dish = next(iter(candidates.values()))
+            else:
+                name = normalize(line[start:end])
+                direct = [dish for dish in candidates.values() if normalize(dish["name"]) == name]
+                if exact or len(direct) != 1:
+                    continue
+                dish = direct[0]
+            evidence[dish["id"]] = {**dish, "quantity": 1}
+            if price is not None:
+                evidence[dish["id"]]["price"] = price
+    return list(evidence.values())
 
 
 def detect_impossible(intent, dishes, restaurants):
@@ -365,6 +402,9 @@ def run_case(http, intent, dishes, restaurants, include_traces):
         http.headers.pop("Authorization", None)
         row["latency_ms"] = round((monotonic() - start) * 1000)
         row["tool_calls"] = sum(done.get("tool_calls", 0) for done in event_data(initial + followups, "done"))
+        row["models"] = sorted({
+            done["model"] for done in event_data(initial + followups, "done") if done.get("model")
+        })
         if include_traces:
             row["initial_events"], row["followup_events"] = initial, followups
         else:
@@ -404,6 +444,7 @@ def summarize(rows, declared_free_tier):
         "catalogue_aware_success": rate([row["catalogue_aware_success"] for row in rows]),
         "constraint_violation": rate([row.get("constraint_violation") for row in rows]),
         "average_tool_calls_completed": statistics.fmean(row["tool_calls"] for row in complete) if complete else None,
+        "case_model_counts": dict(Counter(model for row in rows for model in row.get("models", []))),
         "completed_latency_ms": {
             "mean": statistics.fmean(latencies) if latencies else None,
             "p50": percentile(latencies, 0.5),
@@ -420,6 +461,34 @@ def summarize(rows, declared_free_tier):
     }
 
 
+def regrade_report(report, dishes, restaurants, *, include_traces):
+    """Recompute official judgments from saved observations without calling the app."""
+    cases = []
+    for recorded in report["cases"]:
+        row = dict(recorded)
+        if row["outcome"] != "infrastructure_failure":
+            required = {"profile", "expect", "text", "initial_events", "followup_events",
+                        "before_confirmation", "after_confirmation"}
+            if not required.issubset(row):
+                raise ValueError("Regrading requires an original report recorded with --include-traces.")
+            row.update(intent_judgment(
+                row, row["initial_events"], row["followup_events"],
+                row["before_confirmation"], row["after_confirmation"], dishes, restaurants,
+            ))
+        if not include_traces:
+            row = {key: row[key] for key in (
+                "id", "outcome", "strict_success", "catalogue_aware_success", "catalogue_impossibility",
+                "constraint_violation", "checks", "clarification_correct", "usage", "latency_ms", "tool_calls", "models",
+            ) if key in row}
+        cases.append(row)
+    free_tier = report["run_scope"].get("declared_free_tier", False)
+    return {
+        "run_scope": report["run_scope"], "metrics": summarize(cases, free_tier),
+        "method": "Offline regrade of the recorded application responses and persisted state.",
+        "limitations": LIMITATIONS, "cases": cases,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
@@ -428,12 +497,15 @@ def main():
     parser.add_argument("--limit", type=int, default=40)
     parser.add_argument("--case", nargs="+", type=int, help="Run only these intent IDs")
     parser.add_argument("--resume", action="store_true", help="Keep completed cases from the chosen output and retry failures")
+    parser.add_argument("--regrade-from", type=Path, help="Recompute judgments from a local report with full traces")
     parser.add_argument("--interval", type=float, default=0, help="Seconds between scenarios, for provider quotas")
     parser.add_argument("--declared-free-tier", action="store_true", help="Label zero-cost estimate for a verified free project")
     parser.add_argument("--include-traces", action="store_true", help="Include local-only dataset wording and tool payloads")
     args = parser.parse_args()
     if args.output is None:
-        args.output = PRIVATE_OUTPUT if args.include_traces else DEFAULT_OUTPUT
+        args.output = (
+            REGRADED_OUTPUT if args.regrade_from else PRIVATE_OUTPUT if args.include_traces else DEFAULT_OUTPUT
+        )
     if args.limit < 1 or args.interval < 0:
         parser.error("--limit must be positive and --interval cannot be negative")
     all_intents = load(args.data_dir / "intents.json")
@@ -451,6 +523,20 @@ def main():
         },
         "declared_free_tier": args.declared_free_tier,
     }
+    if args.regrade_from:
+        if args.resume or args.case or args.regrade_from.resolve() == args.output.resolve():
+            parser.error("Regrading uses all recorded cases and writes to a different output file.")
+        original = load(args.regrade_from)
+        if original.get("run_scope", {}).get("seed") != scope["seed"]:
+            parser.error("The current seed files differ from the original run.")
+        try:
+            report = regrade_report(original, dishes, restaurants, include_traces=args.include_traces)
+        except ValueError as exc:
+            parser.error(str(exc))
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(json.dumps(report["metrics"], indent=2))
+        return 0
     previous_report = load(args.output) if args.resume and args.output.exists() else {}
     prior = previous_report.get("cases", [])
     if prior and previous_report.get("run_scope") != scope:
