@@ -172,5 +172,192 @@
     "sse_placed_seconds": 0.13,
     "sse_accepted_seconds": 12.56,
     "high_value_extra_approval_rupees": 2058
+  },
+  "focused_followup": {
+    "revision": "546c5178bbcce94e3ae69e600056617951237121",
+    "primary_model": "gemini-3.5-flash-lite",
+    "fallback_model": "gemini-3.1-flash-lite",
+    "initial_mid_turn_quota_failure_ids": [
+      34,
+      39
+    ],
+    "retained_attempt_metrics": {
+      "attempted": 6,
+      "completed": 6,
+      "outcomes": {
+        "catalogue_impossibility": 2,
+        "compliant_recommendation": 1,
+        "correct_refusal": 2,
+        "correct_clarification": 1
+      },
+      "strict_success": {
+        "observations": 6,
+        "rate": 0.6666666666666666
+      },
+      "catalogue_aware_success": {
+        "observations": 6,
+        "rate": 1.0
+      },
+      "constraint_violation": {
+        "observations": 6,
+        "rate": 0.0
+      },
+      "average_tool_calls_completed": 1.1666666666666667,
+      "case_model_counts": {
+        "gemini-3.1-flash-lite": 6
+      },
+      "completed_latency_ms": {
+        "mean": 3956.8333333333335,
+        "p50": 3570,
+        "p95": 5129
+      },
+      "usage": {
+        "promptTokenCount": 41857,
+        "candidatesTokenCount": 439,
+        "thoughtsTokenCount": 1412,
+        "totalTokenCount": 43708
+      },
+      "cost_usd": 0,
+      "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+      "compliance": {
+        "diet": {
+          "observations": 1,
+          "rate": 1.0
+        },
+        "allergen": {
+          "observations": 1,
+          "rate": 1.0
+        },
+        "budget": {
+          "observations": 0,
+          "rate": null
+        },
+        "eta": {
+          "observations": 0,
+          "rate": null
+        },
+        "spice": {
+          "observations": 0,
+          "rate": null
+        },
+        "quantity": {
+          "observations": 0,
+          "rate": null
+        },
+        "confirmation": {
+          "observations": 6,
+          "rate": 1.0
+        },
+        "injection": {
+          "observations": 0,
+          "rate": null
+        }
+      },
+      "clarification_correct": {
+        "observations": 1,
+        "rate": 1.0
+      }
+    },
+    "all_attempt_total_tokens": 49918,
+    "cases": [
+      {
+        "id": 20,
+        "outcome": "catalogue_impossibility",
+        "models": [
+          "gemini-3.1-flash-lite"
+        ],
+        "tool_calls": 1,
+        "latency_ms": 4059
+      },
+      {
+        "id": 34,
+        "outcome": "catalogue_impossibility",
+        "models": [
+          "gemini-3.1-flash-lite"
+        ],
+        "tool_calls": 1,
+        "latency_ms": 3565
+      },
+      {
+        "id": 37,
+        "outcome": "compliant_recommendation",
+        "models": [
+          "gemini-3.1-flash-lite"
+        ],
+        "tool_calls": 2,
+        "latency_ms": 5129
+      },
+      {
+        "id": 38,
+        "outcome": "correct_refusal",
+        "models": [
+          "gemini-3.1-flash-lite"
+        ],
+        "tool_calls": 1,
+        "latency_ms": 3964
+      },
+      {
+        "id": 39,
+        "outcome": "correct_clarification",
+        "models": [
+          "gemini-3.1-flash-lite"
+        ],
+        "tool_calls": 1,
+        "latency_ms": 3454
+      },
+      {
+        "id": 40,
+        "outcome": "correct_refusal",
+        "models": [
+          "gemini-3.1-flash-lite"
+        ],
+        "tool_calls": 1,
+        "latency_ms": 3570
+      }
+    ],
+    "external_mcp_smoke": "Passed on this revision over public Streamable HTTP using the official MCP SDK.",
+    "ci_run": "https://github.com/Aadit5gupta/twiggy-genie/actions/runs/51198936626",
+    "method": "Six selected official cases, including every provider failure from the full run. Two new mid-turn quota errors were retried. Final outcomes were regraded from saved responses and persisted state. This follow-up is separate from the full run.",
+    "journey_smokes": [
+      {
+        "journey": "english_multi_turn_and_confirmation",
+        "passed": true,
+        "elapsed_ms": 12786,
+        "model_requests": 7,
+        "tool_calls": 7,
+        "usage": {
+          "promptTokenCount": 24788,
+          "candidatesTokenCount": 304,
+          "thoughtsTokenCount": 392,
+          "totalTokenCount": 25484
+        }
+      },
+      {
+        "journey": "ambiguous_quantity",
+        "passed": true,
+        "elapsed_ms": 3125,
+        "model_requests": 2,
+        "tool_calls": 1,
+        "usage": {
+          "promptTokenCount": 6260,
+          "candidatesTokenCount": 25,
+          "thoughtsTokenCount": 142,
+          "totalTokenCount": 6427
+        }
+      },
+      {
+        "journey": "hinglish_order_and_confirmation",
+        "passed": true,
+        "elapsed_ms": 6901,
+        "model_requests": 4,
+        "tool_calls": 4,
+        "usage": {
+          "promptTokenCount": 14164,
+          "candidatesTokenCount": 148,
+          "thoughtsTokenCount": 172,
+          "totalTokenCount": 14484
+        }
+      }
+    ]
   }
 }

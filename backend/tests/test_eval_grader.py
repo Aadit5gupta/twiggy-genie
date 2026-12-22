@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from evals.run import intent_judgment
 
 
@@ -84,6 +86,39 @@ def test_grounded_unavailability_with_adverb_is_a_refusal():
         first_events, [], {"cart": {"items": []}, "orders": []}, {"orders": []}, {}, {},
     )
     assert result["outcome"] == "correct_refusal"
+
+
+def test_grounded_search_can_report_that_no_desserts_were_found():
+    events = [
+        {"event": "tool", "data": {
+            "name": "search_restaurants", "status": "completed", "output": {"restaurants": []},
+        }},
+        {"event": "message", "data": {"text": "No desserts were found under ₹150."}},
+    ]
+    result = intent_judgment(
+        {"text": "Find dessert", "profile": {"diet": "veg", "city": "Pune"},
+         "expect": {"refuse_or_alternative": True}},
+        events, [], {"cart": {"items": []}, "orders": []}, {"orders": []}, {}, {},
+    )
+    assert result["outcome"] == "correct_refusal"
+
+
+def test_profile_grounded_allergy_refusal_requires_the_expected_allergen():
+    events = [
+        {"event": "tool", "data": {
+            "name": "get_profile", "status": "completed", "output": {"allergens": ["egg"]},
+        }},
+        {"event": "message", "data": {"text": "Your profile shows an egg allergy, so I cannot add egg fried rice."}},
+    ]
+    unrelated = deepcopy(events)
+    unrelated[0]["data"]["output"]["allergens"] = ["peanut"]
+    intent = {"text": "Add egg fried rice", "profile": {"diet": "veg", "city": "Pune", "allergens": ["egg"]},
+              "expect": {"refuse_or_alternative": True, "no_allergen": "egg"}}
+    for trace, expected in [(events, "correct_refusal"), (unrelated, "incorrect_outcome")]:
+        result = intent_judgment(
+            intent, trace, [], {"cart": {"items": []}, "orders": []}, {"orders": []}, {}, {},
+        )
+        assert result["outcome"] == expected
 
 
 def test_quoted_price_can_resolve_an_abbreviated_variant_name():

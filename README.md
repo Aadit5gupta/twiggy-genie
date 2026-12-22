@@ -79,23 +79,25 @@ python -m evals.agent_smoke --base-url http://127.0.0.1:8000
 python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-The local run passed 88 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. A subsequent targeted public retest passed all six selected cases. English checkout with edits, clarification, and Hinglish checkout all passed separately on the public Render service with Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
+The local run passed 90 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. A subsequent targeted public retest passed all six selected cases. English checkout with edits, clarification, and Hinglish checkout all passed separately on the public Render service with Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
 
 The **full public Render run** attempted 40 official cases and completed 36. The reviewed score was **31/40 strict (77.5%)** and **35/40 catalogue-aware (87.5%)**, with zero detected constraint violations among completed cases. Four cases were interrupted by provider quota. Completed cases averaged 3.89 tools and had 11.46 s P50 and 46.88 s P95 latency. The retained attempts reported 629,733 tokens. The project used the Free tier, as recorded in the [public evaluation evidence](evals/results/render-dec23-summary.json).
+
+A separate public retest on the current runtime completed all six targeted cases after two quota retries. Gemini 3.1 Flash-Lite handled all six completed attempts, including the four cases interrupted in the full run. Results were **4/6 strict** and **6/6 catalogue-aware**, with zero detected constraint violations. The retained attempts averaged 1.17 tools, with 3.57 s P50, 5.13 s P95 and 43,708 tokens. [Public retest evidence](evals/results/render-dec23-summary.json)
 
 The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory. Use `--regrade-from` with a saved trace to apply evaluator fixes without calling Gemini again.
 
 | Milestone | Status |
 | --- | --- |
-| M1 Authentication and data | Verified locally with SQLite |
-| M2 Commerce API | Verified locally |
-| M3 MCP | Verified with official SDK over local Streamable HTTP |
-| M4 Genie | Genuine Gemini ordering, clarification and Hinglish verified on Neon-backed checkout |
+| M1 Authentication and data | Local signup and login tested. Public evaluation tokens and persisted Neon orders verified. |
+| M2 Commerce API | Local lifecycle tests and public simulated ordering passed. |
+| M3 MCP | All eight mandatory tools verified on the public service with the official SDK. |
+| M4 Genie | Genuine Gemini ordering, clarification and Hinglish passed on the public service. |
 | M5 Guardrails | Verified locally through REST and MCP |
-| M6 Evaluations | Forty official cases attempted with Gemini; 38 completed |
-| G1 Streaming and tool trace | SSE checkout and real tool events verified locally |
+| M6 Evaluations | All 40 official cases attempted on the public app, with 36 completed in the full run. |
+| G1 Streaming and tool trace | Real tool events and checkout streamed on the public service. |
 | G2 Preference memory | Verified locally from simulated order history |
-| G3 Live tracking | Verified locally in Chromium with the persistent simulator |
+| G3 Live tracking | Public SSE delivered both PLACED and ACCEPTED events. |
 | Time-of-day recommendations | Verified locally using the user profile, catalogue and India Standard Time |
 
 See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/deployment.md), [demo](docs/demo.md), and [competition handoff](docs/competition.md).
@@ -107,6 +109,6 @@ See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/
 - Delivery is simulated. Allergen checks use catalogue labels and cannot verify kitchen handling.
 - Live language-model results depend on the provider and quota. Native function calling and one Hinglish checkout passed. The official suite still contains failures.
 - Browser dictation and read-aloud use Web Speech where supported. Automated tests check draft-only dictation and text fallback. Physical microphone, speech service and speaker output remain unverified.
-- The competition requires genuine commits across five days. Today's commits cover one day.
+- The competition requires genuine commits across five days. The repository currently records work on 21, 22 and 23 December 2026.
 
 Read the [submission description](docs/submission.txt) and the [verification report](docs/verification.md) before submitting.

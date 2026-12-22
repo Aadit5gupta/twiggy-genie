@@ -82,7 +82,7 @@ The GitHub Actions source checks run dataset-independent Python tests and build 
 - Public application and REST API: [https://twiggy-genie-gfap.onrender.com](https://twiggy-genie-gfap.onrender.com/).
 - MCP endpoint: `https://twiggy-genie-gfap.onrender.com/mcp`.
 - Evaluation token: `POST https://twiggy-genie-gfap.onrender.com/api/eval/token`.
-- Render: Free Docker web service in Singapore. The deployed runtime revision is `09e636e`. The preceding `47cdbc7` revision produced the first public Gemini smoke and focused-evaluation evidence.
+- Render: Free Docker web service in Singapore. The deployed runtime revision is `546c517`. Revision `09e636e` produced the full 40-case public benchmark, and `47cdbc7` produced the first public Gemini checkout evidence.
 - Neon: the linked Singapore project contains 120 restaurants and 3,000 dishes. A simulated order written by Render was independently read from Neon through a separate application process.
 - Public verification passed in Chrome Incognito and over the authenticated SDK. The English checkout, clarification and Hinglish journeys passed with live Gemini.
 
