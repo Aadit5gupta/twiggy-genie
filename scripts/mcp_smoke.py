@@ -4,6 +4,7 @@
 import argparse
 import asyncio
 import json
+from contextlib import asynccontextmanager
 from time import perf_counter
 from urllib.parse import urlsplit
 
@@ -37,7 +38,63 @@ async def invoke(session, name, params, *, error=False):
     return payload
 
 
-async def exercise(base, timeout):
+@asynccontextmanager
+async def audit_user(base, timeout, profile):
+    async with httpx.AsyncClient(timeout=timeout) as http:
+        issued = await http.post(f"{base}/api/eval/token", json=profile)
+        issued.raise_for_status()
+        http.headers["Authorization"] = f"Bearer {issued.json()['token']}"
+        async with streamable_http_client(f"{base}/mcp", http_client=http) as (reader, writer, _):
+            async with ClientSession(reader, writer) as session:
+                await session.initialize()
+                yield session
+
+
+async def audit(base, timeout, wait_for_expiry):
+    profile = {"city": "Bengaluru", "diet": "veg", "allergens": ["peanut"], "budget": 500}
+    async with httpx.AsyncClient(timeout=timeout) as http:
+        anonymous = await http.post(f"{base}/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        require(anonymous.status_code == 401, "Anonymous MCP tool discovery was not rejected")
+    async with (audit_user(base, timeout, profile) as owner,
+                audit_user(base, timeout, profile) as guest,
+                audit_user(base, timeout, {**profile, "budget": 3000}) as high):
+        closed = await invoke(owner, "add_to_cart", {"dish_id": "D0305"}, error=True)
+        require(closed.get("code") == "restaurant_closed", "Known closed restaurant did not return its policy error")
+        menu = await invoke(owner, "get_menu", {"restaurant_id": "R007"})
+        require("description" not in menu["restaurant"], "Untrusted restaurant description escaped the public schema")
+        checked = await invoke(owner, "search_restaurants", {"restaurant_name": menu["restaurant"]["name"]})
+        require(all("description" not in row for row in checked["restaurants"]), "Search exposed untrusted descriptions")
+        await invoke(owner, "add_to_cart", {"dish_id": "D0001", "constraints": {"budget": 400}})
+        larger = await invoke(owner, "update_cart_item", {
+            "dish_id": "D0001", "quantity": 2, "constraints": {"budget": 900},
+        }, error=True)
+        require(larger.get("code") == "budget_exceeded", "A larger limit replaced the retained budget")
+        require(not (await invoke(guest, "view_cart", {}))["items"], "Another user could read the owner's cart")
+        first = await invoke(owner, "preview_order", {})
+        wrong_user = await invoke(guest, "place_order", {"confirmation_id": first["confirmation_id"]}, error=True)
+        require(wrong_user.get("code") == "confirmation_not_found", "A preview was accessible to another user")
+
+        require((await invoke(high, "add_to_cart", {"dish_id": "D0001", "quantity": 6}))["total"] == 2058,
+                "High-value fixture changed")
+        costly = await invoke(high, "preview_order", {})
+        unexpected = await invoke(high, "place_order", {"confirmation_id": costly["confirmation_id"]}, error=True)
+        require(unexpected.get("code") == "extra_approval_required", "High total failed to require separate approval")
+        approval = await invoke(high, "approve_high_value_order", {"confirmation_id": costly["confirmation_id"]})
+        order = await invoke(high, "place_order", {
+            "confirmation_id": costly["confirmation_id"], "approval_id": approval["approval_id"],
+        })
+        for name in ("track_order", "cancel_order"):
+            blocked = await invoke(guest, name, {"order_id": order["order_id"]}, error=True)
+            require(blocked.get("code") == "order_not_found", "An order was accessible to another user")
+        if wait_for_expiry:
+            print("Waiting for the public confirmation expiry window", flush=True)
+            await asyncio.sleep(303)
+            expired = await invoke(owner, "place_order", {"confirmation_id": first["confirmation_id"]}, error=True)
+            require(expired.get("code") == "confirmation_expired", "An expired preview could still place an order")
+        print(json.dumps({"adversarial_audit": True, "public_expiry_checked": wait_for_expiry}), flush=True)
+
+
+async def exercise(base, timeout, extended=False, wait_for_expiry=False):
     headers = {"Accept": "application/json"}
     async with httpx.AsyncClient(timeout=timeout, headers=headers) as client:
         response = await client.post(
@@ -91,6 +148,8 @@ async def exercise(base, timeout):
                 await invoke(session, "place_order", place, error=True)
                 print(json.dumps({"passed": True, "order_id": order["order_id"],
                                   "status": tracked["status"], "total": tracked["total"]}))
+    if extended:
+        await audit(base, timeout, wait_for_expiry)
 
 
 def main():
@@ -99,6 +158,8 @@ def main():
                         help="Application origin, without a path")
     parser.add_argument("--timeout", type=float, default=90,
                         help="HTTP timeout in seconds, including free-tier cold starts")
+    parser.add_argument("--audit", action="store_true", help="Check additional policy and isolation paths")
+    parser.add_argument("--wait-for-expiry", action="store_true", help="Also verify the five-minute public expiry")
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
     url = urlsplit(base)
@@ -107,7 +168,7 @@ def main():
     if url.scheme == "http" and url.hostname not in {"localhost", "127.0.0.1", "::1"}:
         parser.error("remote MCP smoke checks require HTTPS")
     try:
-        asyncio.run(exercise(base, args.timeout))
+        asyncio.run(exercise(base, args.timeout, args.audit or args.wait_for_expiry, args.wait_for_expiry))
     except httpx.HTTPStatusError as exc:
         parser.exit(1, f"Smoke check failed. HTTP {exc.response.status_code} from {exc.request.url.path}.\n")
     except (RuntimeError, KeyError, ValueError) as exc:

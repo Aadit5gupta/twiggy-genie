@@ -110,9 +110,7 @@ def test_native_function_responses_use_real_mcp_transport(monkeypatch, tmp_path)
             assert previous_reply["response"]["items"][0]["dish_id"] == "D0001"
             name, arguments = "preview_order", {}
         else:
-            assert previous_reply["name"] == "preview_order"
-            assert "confirmation_id" not in previous_reply["response"]
-            return {"role": "model", "parts": [{"text": "Dosa is ready for review."}]}, {"totalTokenCount": 10}
+            raise AssertionError("A successful preview needs no additional Gemini request")
         called.append(name)
         return {"role": "model", "parts": [{
             "thoughtSignature": "provider-signature",
@@ -135,7 +133,7 @@ def test_native_function_responses_use_real_mcp_transport(monkeypatch, tmp_path)
                 )
                 first.raise_for_status()
                 events = list(parse_sse(first.text.splitlines()))
-                assert event_data(events, "done")[0]["usage"]["totalTokenCount"] == 30
+                assert event_data(events, "done")[0]["usage"]["totalTokenCount"] == 20
                 assert event_data(events, "preview")[0]["items"][0]["dish_id"] == "D0001"
                 assert (await client.get("/api/orders")).json() == []
                 approval = await client.post(
@@ -254,3 +252,101 @@ def test_model_fallback_only_before_a_successful_generation():
 
     asyncio.run(scenario(True))
     asyncio.run(scenario(False))
+
+
+def test_mid_turn_quota_error_routes_the_next_turn_away_from_that_model():
+    import httpx
+    import pytest
+
+    from backend.agent import Gemini, ProviderError
+
+    async def scenario():
+        models = []
+        cooling = {}
+
+        def respond(request):
+            model = request.url.path.split("/")[-1].split(":")[0]
+            models.append(model)
+            if len(models) == 2:
+                return httpx.Response(429)
+            return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Done"}]}}]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            primary, fallback = "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"
+            active = Gemini(http, "test-only", primary, fallback, cooling)
+            await active.generate([], [])
+            with pytest.raises(ProviderError, match="quota"):
+                await active.generate([], [])
+            new_turn = Gemini(http, "test-only", primary, fallback, cooling)
+            await new_turn.generate([], [])
+            assert models == [primary, primary, fallback]
+            assert (active.requests, active.quota_responses) == (2, 1)
+
+    asyncio.run(scenario())
+
+
+def test_compact_schema_preserves_required_fields_defs_bounds_and_a_property_named_title():
+    from backend.agent import compact_schema
+
+    original = {
+        "type": "object", "title": "fixture", "required": ["title"], "additionalProperties": False,
+        "properties": {"title": {"type": "string", "title": "Label", "minLength": 1},
+                       "count": {"anyOf": [{"$ref": "#/$defs/Count"}, {"type": "null"}], "default": 1}},
+        "$defs": {"Count": {"type": "integer", "minimum": 1, "title": "Count"}},
+    }
+    compact = compact_schema(original)
+    assert "title" not in compact and compact["properties"]["title"]["minLength"] == 1
+    assert compact["required"] == ["title"] and compact["additionalProperties"] is False
+    assert compact["properties"]["count"]["anyOf"][0]["$ref"] == "#/$defs/Count"
+    assert compact["$defs"]["Count"]["minimum"] == 1
+
+
+def test_search_constraints_survive_a_repeated_search_and_missing_cart_arguments():
+    import json
+    from types import SimpleNamespace
+
+    mcp_calls = []
+    model_calls = iter([
+        ("search_restaurants", {"diet": "jain", "allergens": ["soya"], "budget": 390, "max_eta_minutes": 26}),
+        ("search_restaurants", {"diet": "jain", "allergens": ["soya"], "budget": 390, "max_eta_minutes": 26}),
+        ("search_restaurants", {"budget": 500}),
+        ("add_to_cart", {"dish_id": "example-1", "quantity": 2, "constraints": {"budget": 450}}),
+        ("preview_order", {}),
+    ])
+
+    class Client:
+        async def list_tools(self):
+            return SimpleNamespace(tools=[
+                SimpleNamespace(name=name, description="", inputSchema={})
+                for name in ("search_restaurants", "add_to_cart", "preview_order")
+            ])
+
+        async def call_tool(self, name, arguments):
+            mcp_calls.append((name, arguments))
+            payloads = {
+                "search_restaurants": {"restaurants": [{"matching_dishes": [{"id": "EXAMPLE-1"}]}]},
+                "add_to_cart": {"items": [{"dish_id": "EXAMPLE-1", "quantity": 2}], "total": 380},
+                "preview_order": {"confirmation_id": "opaque", "total": 380},
+            }
+            return SimpleNamespace(isError=False, structuredContent=payloads[name])
+
+    class Model:
+        model = "fixture"
+
+        async def generate(self, contents, declarations):
+            name, args = next(model_calls)
+            return {"parts": [{"functionCall": {"name": name, "args": args}}]}, {}
+
+    async def scenario():
+        turn = ChatTurn(
+            Conversation(), ChatRequest(message="Mujhe do Jain snacks chahiye, bina soya; ₹390 aur 26 min"), "example",
+        )
+        return [event async for event in turn.model_turn(Client(), Model())]
+
+    events = asyncio.run(scenario())
+    assert [name for name, _ in mcp_calls] == ["search_restaurants", "search_restaurants", "add_to_cart", "preview_order"]
+    [constraints] = [args["constraints"] for name, args in mcp_calls if name == "add_to_cart"]
+    assert constraints["diet"] == "jain" and constraints["allergens"] == ["soy"]
+    assert constraints["budget"] == 390 and constraints["max_eta_minutes"] == 26
+    reply = next(event for event in events if event.startswith("event: message"))
+    assert "Review karke" in json.loads(reply.split("data: ", 1)[1])["text"]

@@ -1,6 +1,8 @@
 import asyncio
 import json
 import logging
+import os
+import re
 from collections import OrderedDict, deque
 from contextlib import asynccontextmanager
 from threading import Lock
@@ -148,7 +150,10 @@ def create_app(database=None, *, clock=None):
         return authenticate(bearer_token(request.headers.get("authorization")))
 
     @app.get("/health")
-    def health():
+    def health(response: Response):
+        revision = os.getenv("RENDER_GIT_COMMIT", "")
+        if re.fullmatch(r"[0-9a-f]{40}", revision):
+            response.headers["X-Twiggy-Revision"] = revision
         return {"status": "ok"}
 
     @app.post("/api/auth/register", status_code=201)
