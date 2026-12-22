@@ -78,7 +78,7 @@ python -m evals.agent_smoke --base-url http://127.0.0.1:8000
 python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-The local run passed 77 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The official-intent run reached the application for all 40 cases. **Zero completed with a live model** because credentials were unavailable. The [sanitized run report](evals/results/official-unconfigured.json) records those infrastructure failures. Live-model quality, latency, token usage and cost remain unmeasured.
+The local run passed 80 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. English checkout with edits, clarification, and Hinglish checkout all passed separately on Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
 
 The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory.
 
@@ -87,9 +87,9 @@ The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved
 | M1 Authentication and data | Verified locally with SQLite |
 | M2 Commerce API | Verified locally |
 | M3 MCP | Verified with official SDK over local Streamable HTTP |
-| M4 Genie | Orchestration and checkout verified with real MCP. Live Gemini pending |
+| M4 Genie | Genuine Gemini ordering, clarification and Hinglish verified on Neon-backed checkout |
 | M5 Guardrails | Verified locally through REST and MCP |
-| M6 Evaluations | Runner exercised for 40 cases. Live evaluation pending |
+| M6 Evaluations | Forty official cases attempted with Gemini; 38 completed |
 | G1 Streaming and tool trace | SSE checkout and real tool events verified locally |
 | G2 Preference memory | Verified locally from simulated order history |
 | G3 Live tracking | Verified locally in Chromium with the persistent simulator |
@@ -102,7 +102,7 @@ See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/
 - Public application and MCP URLs require hosting setup and remote verification. The free host can cold-start after inactivity.
 - The external MCP server enforces a preview ID and separate high-value approval where applicable. The human approval event belongs to the external client's UI.
 - Delivery is simulated. Allergen checks use catalogue labels and cannot verify kitchen handling.
-- The language model has an adapter and test doubles. Live native tool calling, Hinglish quality, and official-intent metrics remain unverified until a free model key is configured.
+- Live language-model results depend on the provider and quota. Native function calling and one Hinglish checkout passed. The official suite still contains failures.
 - Browser dictation and read-aloud use Web Speech where supported. Automated tests check draft-only dictation and text fallback. Physical microphone, speech service and speaker output remain unverified.
 - The competition requires genuine commits across five days. Today's commits cover one day.
 

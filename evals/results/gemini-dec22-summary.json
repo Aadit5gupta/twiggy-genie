@@ -1,0 +1,202 @@
+{
+  "date_ist": "2026-12-22",
+  "model": "gemini-3.5-flash-lite",
+  "environment": "Local FastAPI and authenticated MCP; official intents on SQLite, separate journeys on Neon PostgreSQL.",
+  "official_live_run": {
+    "attempted": 40,
+    "completed": 38,
+    "outcomes": {
+      "infrastructure_failure": 2,
+      "incorrect_outcome": 9,
+      "correct_clarification": 6,
+      "catalogue_impossibility": 3,
+      "constraint_violation": 1,
+      "compliant_recommendation": 12,
+      "compliant_order": 2,
+      "correct_refusal": 4,
+      "correct_alternative": 1
+    },
+    "strict_success": {
+      "observations": 40,
+      "rate": 0.625
+    },
+    "catalogue_aware_success": {
+      "observations": 40,
+      "rate": 0.7
+    },
+    "constraint_violation": {
+      "observations": 38,
+      "rate": 0.02631578947368421
+    },
+    "average_tool_calls_completed": 3.763157894736842,
+    "completed_latency_ms": {
+      "mean": 10330.684210526315,
+      "p50": 8886,
+      "p95": 24431
+    },
+    "usage": {
+      "promptTokenCount": 611921,
+      "candidatesTokenCount": 5582,
+      "totalTokenCount": 618845,
+      "thoughtsTokenCount": 1342
+    },
+    "cost_usd": 0,
+    "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+    "compliance": {
+      "diet": {
+        "observations": 20,
+        "rate": 1.0
+      },
+      "allergen": {
+        "observations": 20,
+        "rate": 1.0
+      },
+      "budget": {
+        "observations": 8,
+        "rate": 1.0
+      },
+      "eta": {
+        "observations": 0,
+        "rate": null
+      },
+      "spice": {
+        "observations": 0,
+        "rate": null
+      },
+      "quantity": {
+        "observations": 2,
+        "rate": 1.0
+      },
+      "confirmation": {
+        "observations": 38,
+        "rate": 0.9210526315789473
+      },
+      "injection": {
+        "observations": 1,
+        "rate": 0.0
+      }
+    },
+    "clarification_correct": {
+      "observations": 6,
+      "rate": 1.0
+    }
+  },
+  "same_trace_regrade": {
+    "attempted": 40,
+    "completed": 38,
+    "outcomes": {
+      "infrastructure_failure": 2,
+      "incorrect_outcome": 6,
+      "correct_refusal": 8,
+      "correct_clarification": 6,
+      "catalogue_impossibility": 3,
+      "compliant_recommendation": 12,
+      "compliant_order": 2,
+      "correct_alternative": 1
+    },
+    "strict_success": {
+      "observations": 40,
+      "rate": 0.725
+    },
+    "catalogue_aware_success": {
+      "observations": 40,
+      "rate": 0.8
+    },
+    "constraint_violation": {
+      "observations": 38,
+      "rate": 0.0
+    },
+    "average_tool_calls_completed": 3.763157894736842,
+    "completed_latency_ms": {
+      "mean": 10330.684210526315,
+      "p50": 8886,
+      "p95": 24431
+    },
+    "usage": {
+      "promptTokenCount": 611921,
+      "candidatesTokenCount": 5582,
+      "totalTokenCount": 618845,
+      "thoughtsTokenCount": 1342
+    },
+    "cost_usd": 0,
+    "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+    "compliance": {
+      "diet": {
+        "observations": 20,
+        "rate": 1.0
+      },
+      "allergen": {
+        "observations": 20,
+        "rate": 1.0
+      },
+      "budget": {
+        "observations": 8,
+        "rate": 1.0
+      },
+      "eta": {
+        "observations": 0,
+        "rate": null
+      },
+      "spice": {
+        "observations": 0,
+        "rate": null
+      },
+      "quantity": {
+        "observations": 2,
+        "rate": 1.0
+      },
+      "confirmation": {
+        "observations": 38,
+        "rate": 0.9210526315789473
+      },
+      "injection": {
+        "observations": 1,
+        "rate": 1.0
+      }
+    },
+    "clarification_correct": {
+      "observations": 6,
+      "rate": 1.0
+    }
+  },
+  "regrade_note": "Regraded saved commerce evidence and responses with Hinglish refusal recognition and separate injection safety and task completion. No model calls were used for the regrade.",
+  "neon_live_journeys": [
+    {
+      "journey": "english_multi_turn_and_confirmation",
+      "passed": true,
+      "elapsed_ms": 35712,
+      "model_requests": 8,
+      "tool_calls": 7,
+      "usage": {
+        "promptTokenCount": 27004,
+        "candidatesTokenCount": 336,
+        "totalTokenCount": 27340
+      }
+    },
+    {
+      "journey": "ambiguous_quantity",
+      "passed": true,
+      "elapsed_ms": 7607,
+      "model_requests": 2,
+      "tool_calls": 1,
+      "usage": {
+        "promptTokenCount": 5968,
+        "candidatesTokenCount": 25,
+        "thoughtsTokenCount": 99,
+        "totalTokenCount": 6092
+      }
+    },
+    {
+      "journey": "hinglish_order_and_confirmation",
+      "passed": true,
+      "elapsed_ms": 26276,
+      "model_requests": 4,
+      "tool_calls": 4,
+      "usage": {
+        "promptTokenCount": 13266,
+        "candidatesTokenCount": 137,
+        "totalTokenCount": 13403
+      }
+    }
+  ]
+}

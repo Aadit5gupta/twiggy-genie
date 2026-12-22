@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse
 
 from .commerce import Commerce
 from .models import (
-    Approval, Budget, Cart, Constraints, Diet, ErrorResult, History, MenuResult, ModelProfile,
+    Approval, Budget, Cart, Constraints, Diet, ErrorResult, History, MealPeriod, MenuResult, ModelProfile,
     Order, Preview, Quantity, Search, SearchResult,
 )
 from .policy import CommerceError
@@ -76,6 +76,7 @@ def build_mcp(commerce: Commerce):
         restaurant_name: str | None = None,
         city: str | None = None,
         cuisine: str | None = None,
+        meal_period: MealPeriod | None = None,
         diet: Diet | None = None,
         jain_friendly: bool | None = None,
         allergens: list[str] | None = None,
@@ -94,6 +95,7 @@ def build_mcp(commerce: Commerce):
         try:
             filters = Search(
                 query=query, dish_name=dish_name, restaurant_name=restaurant_name, city=city, cuisine=cuisine,
+                meal_period=meal_period,
                 diet=diet, jain_friendly=jain_friendly, allergens=allergens or [], max_spice_level=max_spice_level,
                 min_spice_level=min_spice_level, max_price=max_price, budget=budget, min_rating=min_rating,
                 max_eta_minutes=max_eta_minutes, quantity=quantity, use_cart_constraints=use_cart_constraints,

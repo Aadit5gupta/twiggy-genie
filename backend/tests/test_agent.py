@@ -170,3 +170,33 @@ def test_provider_context_keeps_small_grounded_results():
         "matching_dishes": [{"id": "A"}, {"id": "B"}, {"id": "C"}],
     }]})
     assert result == {"restaurants": [{"name": "Example", "matching_dishes": [{"id": "A"}, {"id": "B"}]}]}
+
+
+def test_gemini_retries_a_transient_response_before_returning_tool_call(monkeypatch):
+    import httpx
+
+    from backend.agent import Gemini
+
+    calls = []
+
+    async def delay(_):
+        pass
+
+    def provider(request):
+        calls.append(request.url.path)
+        if len(calls) == 1:
+            return httpx.Response(503)
+        return httpx.Response(200, json={
+            "candidates": [{"content": {"parts": [{"functionCall": {"name": "view_cart", "args": {}}}]}}],
+            "usageMetadata": {"totalTokenCount": 12},
+        })
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as http:
+            return await Gemini(http, "test-only", "gemini-3.5-flash-lite").generate([], [])
+
+    monkeypatch.setattr("backend.agent.asyncio.sleep", delay)
+    answer, usage = asyncio.run(check())
+    assert len(calls) == 2
+    assert answer["parts"][0]["functionCall"]["name"] == "view_cart"
+    assert usage["totalTokenCount"] == 12
