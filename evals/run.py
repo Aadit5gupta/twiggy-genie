@@ -34,7 +34,8 @@ UNAVAILABLE = re.compile(
     r"could(?: not|n't) find|can(?:not|'t) (?:find|offer|recommend|order)|"
     r"not available|allerg\w+|unsafe|contains?|alternative|unable to|"
     r"not (?:listed|found|served)|does(?: not|n't) (?:exist|have|match)|"
-    r"no [^\n.!?]{1,55} options? available|(?:nahi|nahin) (?:hai|hain|mila|milta|milti|mile))\b",
+    r"no [^\n.!?]{1,55} (?:options?|restaurants?|dishes|meals?) available|"
+    r"(?:nahi|nahin) (?:hai|hain|mila|milta|milti|mile))\b",
     re.IGNORECASE,
 )
 
@@ -199,9 +200,11 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
     preview_events = event_data(initial, "preview")
     first_states = {result["state"] for result in event_data(initial, "state")}
     reply = " ".join(result["text"] for result in event_data(initial, "message"))
-    recommendations = mentioned_hits(initial)
     cart_items = before["cart"].get("items", [])
     actual_items = cart_items + [item for order in final_orders for item in order.get("items", [])]
+    # A checkout acknowledgement names the committed dish. Search listings can
+    # contain similarly named variants and are not evidence of what was ordered.
+    recommendations = [] if actual_items else mentioned_hits(initial)
     item_evidence = actual_items + recommendations
     flags = item_checks(item_evidence, profile, expect, dishes, restaurants)
     budget = min(

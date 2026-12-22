@@ -76,3 +76,14 @@ python -m evals.run --base-url https://your-service.onrender.com --limit 40 --in
 Choose the batch interval from actual Gemini project quotas. A single journey can require several Gemini calls. Use case IDs and checkpointed reports if the full run needs multiple quota windows.
 
 The GitHub Actions source checks run dataset-independent Python tests and build the frontend. Run the full integration suite and the SDK smoke check in an environment that has the organizer data.
+
+## Active deployment
+
+- Public application and REST API: [https://twiggy-genie-gfap.onrender.com](https://twiggy-genie-gfap.onrender.com/).
+- MCP endpoint: `https://twiggy-genie-gfap.onrender.com/mcp`.
+- Evaluation token: `POST https://twiggy-genie-gfap.onrender.com/api/eval/token`.
+- Render: Free Docker web service in Singapore. The deployed runtime revision is `47cdbc7`.
+- Neon: the linked Singapore project contains 120 restaurants and 3,000 dishes. A simulated order written by Render was independently read from Neon through a separate application process.
+- Public verification passed in Chrome Incognito and over the authenticated SDK. The English checkout, clarification and Hinglish journeys passed with live Gemini.
+
+On 23 December, the first health probe after more than eight hours since the last recorded test request returned valid application JSON in 23.13 seconds. This is one observed first-request time. Free-host wake-up time can vary.

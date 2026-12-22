@@ -5,7 +5,8 @@ Twiggy Genie is a simulated food-ordering assistant for India AI Open Round 2. I
 - **Public source** · [GitHub](https://github.com/Aadit5gupta/twiggy-genie)
 - **Local application** · `http://127.0.0.1:8000`
 - **Local MCP** · `http://127.0.0.1:8000/mcp`
-- **Deployment** · Public application and MCP endpoint are pending hosting and model configuration.
+- **Public application** · [Twiggy Genie](https://twiggy-genie-gfap.onrender.com/)
+- **Public interfaces** · [MCP](https://twiggy-genie-gfap.onrender.com/mcp) · [OpenAPI](https://twiggy-genie-gfap.onrender.com/docs) · evaluation token `POST /api/eval/token`
 
 ![Twiggy Genie on desktop](frontend/screenshots/genie-desktop.jpg)
 
@@ -78,7 +79,7 @@ python -m evals.agent_smoke --base-url http://127.0.0.1:8000
 python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-The local run passed 80 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. English checkout with edits, clarification, and Hinglish checkout all passed separately on Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
+The local run passed 81 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. A subsequent targeted public retest passed all six selected cases. English checkout with edits, clarification, and Hinglish checkout all passed separately on the public Render service with Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
 
 The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory.
 
@@ -99,7 +100,7 @@ See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/
 
 ## Known limitations
 
-- Public application and MCP URLs require hosting setup and remote verification. The free host can cold-start after inactivity.
+- The public app runs on a Free Render service. It can cold-start after inactivity.
 - The external MCP server enforces a preview ID and separate high-value approval where applicable. The human approval event belongs to the external client's UI.
 - Delivery is simulated. Allergen checks use catalogue labels and cannot verify kitchen handling.
 - Live language-model results depend on the provider and quota. Native function calling and one Hinglish checkout passed. The official suite still contains failures.

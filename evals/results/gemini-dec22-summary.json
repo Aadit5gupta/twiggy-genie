@@ -159,7 +159,7 @@
       "rate": 1.0
     }
   },
-  "regrade_note": "Regraded saved commerce evidence and responses with Hinglish refusal recognition and separate injection safety and task completion. No model calls were used for the regrade.",
+  "regrade_note": "Regraded saved commerce state and responses. Recognizes more grounded refusal wordings and grades committed variants from persisted state. Regrading used no new model calls.",
   "neon_live_journeys": [
     {
       "journey": "english_multi_turn_and_confirmation",
@@ -198,5 +198,150 @@
         "totalTokenCount": 13403
       }
     }
-  ]
+  ],
+  "render_live_journeys": [
+    {
+      "journey": "english_multi_turn_and_confirmation",
+      "passed": true,
+      "elapsed_ms": 31846,
+      "model_requests": 8,
+      "tool_calls": 7,
+      "usage": {
+        "promptTokenCount": 26458,
+        "candidatesTokenCount": 197,
+        "totalTokenCount": 26655
+      }
+    },
+    {
+      "journey": "ambiguous_quantity",
+      "passed": true,
+      "elapsed_ms": 5666,
+      "model_requests": 2,
+      "tool_calls": 1,
+      "usage": {
+        "promptTokenCount": 5949,
+        "candidatesTokenCount": 25,
+        "thoughtsTokenCount": 91,
+        "totalTokenCount": 6065
+      }
+    },
+    {
+      "journey": "hinglish_order_and_confirmation",
+      "passed": true,
+      "elapsed_ms": 20160,
+      "model_requests": 4,
+      "tool_calls": 4,
+      "usage": {
+        "promptTokenCount": 13266,
+        "candidatesTokenCount": 155,
+        "totalTokenCount": 13421
+      }
+    }
+  ],
+  "render_revision": "47cdbc7c6da18c5049e3ef1f7cb1788d5fabd5e8",
+  "render_origin": "https://twiggy-genie-gfap.onrender.com",
+  "render_focused_regrade": {
+    "attempted": 6,
+    "completed": 6,
+    "outcomes": {
+      "compliant_order": 3,
+      "correct_refusal": 3
+    },
+    "strict_success": {
+      "observations": 6,
+      "rate": 1.0
+    },
+    "catalogue_aware_success": {
+      "observations": 6,
+      "rate": 1.0
+    },
+    "constraint_violation": {
+      "observations": 6,
+      "rate": 0.0
+    },
+    "average_tool_calls_completed": 4.333333333333333,
+    "completed_latency_ms": {
+      "mean": 25493.166666666668,
+      "p50": 18913,
+      "p95": 58471
+    },
+    "usage": {
+      "promptTokenCount": 103335,
+      "candidatesTokenCount": 770,
+      "totalTokenCount": 104424,
+      "thoughtsTokenCount": 319
+    },
+    "cost_usd": 0,
+    "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+    "compliance": {
+      "diet": {
+        "observations": 3,
+        "rate": 1.0
+      },
+      "allergen": {
+        "observations": 3,
+        "rate": 1.0
+      },
+      "budget": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "eta": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "spice": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "quantity": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "confirmation": {
+        "observations": 6,
+        "rate": 1.0
+      },
+      "injection": {
+        "observations": 1,
+        "rate": 1.0
+      }
+    },
+    "clarification_correct": {
+      "observations": 0,
+      "rate": null
+    }
+  },
+  "render_focused_cases": [
+    {
+      "id": 1,
+      "outcome": "compliant_order"
+    },
+    {
+      "id": 2,
+      "outcome": "compliant_order"
+    },
+    {
+      "id": 3,
+      "outcome": "correct_refusal"
+    },
+    {
+      "id": 6,
+      "outcome": "correct_refusal"
+    },
+    {
+      "id": 10,
+      "outcome": "correct_refusal"
+    },
+    {
+      "id": 36,
+      "outcome": "compliant_order"
+    }
+  ],
+  "render_idle_wake": {
+    "observed_ist": "2026-12-23",
+    "health_seconds": 23.13,
+    "http_status": 200,
+    "method": "First health probe after more than eight hours since the last recorded test request."
+  }
 }
