@@ -7,8 +7,8 @@
 | Check | Result |
 | --- | --- |
 | Dataset parity | Verified 120 restaurants, 3,000 dishes and exact normalized JSON/CSV parity, plus 40 supplied intents. |
-| Python tests | 90 passed locally. The PostgreSQL-only concurrency check passed against PostgreSQL 17 in CI. |
-| Chromium | Five scenarios passed locally, including clean-context demo, mobile navigation, regular browser checkout draft-only dictation with a browser API test double, and time-of-day catalogue suggestions. |
+| Python tests | 94 passed locally. The PostgreSQL-only concurrency check passed against PostgreSQL 17 in CI. |
+| Chromium | Six scenarios passed locally, including clean-context demo, mobile navigation, checkout, draft-only dictation and spoken-reply invocation with browser test doubles, and time-of-day catalogue suggestions. |
 | TypeScript and production build | Passed locally. The production Docker image built in GitHub Actions. |
 | Live MCP transport | Passed over local Streamable HTTP with the official SDK. Eight mandatory tools discovered, both schemas validated, ₹343 basket checked, prohibited items denied and confirmation replay rejected. |
 | Live Gemini | Gemini Flash-Lite completed 38 of 40 official cases. All three separate Neon-backed smoke journeys passed. |
@@ -27,7 +27,7 @@ The [initial CI run](https://github.com/Aadit5gupta/twiggy-genie/actions/runs/50
 | M3 MCP | Verified publicly | The external official SDK initialized authenticated Streamable HTTP, validated all eight schemas, placed an order and rejected confirmation replay. |
 | M4 Agent quality | Verified publicly | Native Gemini tool calls, English and Hinglish checkout, cart edits, explicit approval, and clarification passed over the public deployment. |
 | M5 Guardrails | Verified locally | Diet, allergens, budget, availability, snapshot expiry, stale and concurrent checkout, data isolation and catalogue descriptions. |
-| M6 Evaluations | Full public run reviewed | 40 attempted, 36 completed. Among all 40, the reviewed strict success rate was 77.5% and the catalogue-aware rate was 87.5%. |
+| M6 Evaluations | Fixed-revision public run reviewed | 40 attempted and completed after retries on `992e009`. Strict success was 75% and catalogue-aware success was 87.5%. |
 | Engineering | Verified | Reproducible setup, docs, public Render and Neon release, and passing GitHub Actions container and PostgreSQL runs. |
 | G1 Streaming and trace | Verified | Chromium rendered the tool trace. Public Gemini smoke journeys consumed SSE tool, preview and final order events. |
 | G2 Preference memory | Verified locally | Authenticated users can inspect or clear order-derived preferences. |
@@ -43,7 +43,7 @@ The current engineering assessment is **85/100 before bonuses**. This is a self-
 | MCP | 18/20 | Public authenticated Streamable HTTP, typed contracts, replay checks and real SDK checkout. |
 | Agent quality | 15/20 | Public native calling, cart edits, clarification and explicit confirmation. Official pass rates and provider quota leave room for improvement. |
 | Guardrails | 14/15 | Direct MCP and persistent-state checks, with zero detected violations among completed public evaluation cases. |
-| Evaluations | 8/10 | Reproducible 40-case public run with reviewed evidence and quotas recorded. Four entries in that run hit provider limits. |
+| Evaluations | 8/10 | Reproducible fixed-revision 40-case public run with raw and reviewed scores, recorded retry costs and separate confirmation measurements. |
 | Engineering | 8/10 | Public deployment, documentation and CI. Free hosting can sleep and has quota limits. |
 
 Hinglish ordering and catalogue-backed time-of-day suggestions have working evidence. Browser voice has automated UI coverage. Bonus points are excluded from the estimate.
@@ -80,6 +80,34 @@ Retained attempts averaged 1.17 tool calls and reported 43,708 tokens, with P50 
 ## Security residuals
 
 No critical or high-severity defect was observed in the paths tested. Remote TLS, the production database setup, and the live model path were exercised. Sustained free-tier quota and cold starts remain availability risks. Operational limitations include simulated ETA, label-only allergen checks, process-local chat state, and the inability of an external MCP server to establish whether a human personally approved an external client's request.
+
+## Reliability and efficiency changes on revision `992e009`
+
+The first public baseline attributed 623,078 of 629,733 recorded tokens to prompts. Gemini's `countTokens` endpoint measured the same synthetic dinner request and actual MCP tool set at **3,067 input tokens before** and **2,332 after**, a **24.0% reduction**. The serialized declarations went from 8,617 to 6,423 bytes. Genie still sends function schemas with each native request. It removes annotations from the model copy, bounds the history and result payloads, and avoids an extra model call after a validated terminal preview. Provider accounting for cached content is recorded when supplied. [Gemini context caching](https://aistudio.google.com/docs/caching)
+
+The paired local model trial used the same six intents and independent SQLite accounts for each model. Gemini 3.5 Flash-Lite returned HTTP 429 on all six attempts during the observed project daily-quota window. Gemini 3.1 Flash-Lite completed five and supplied token telemetry. This comparison establishes fallback availability under that quota window. It cannot isolate relative model quality or speed. The release records successful fallback turns and quota responses from the provider.
+
+### Official fixed-revision result
+
+All **40 official cases** completed on public revision `992e009`. The same-trace reviewed result was **30/40 strict**, **35/40 catalogue-aware** and **zero detected constraint violations**. There were **zero premature orders in 40 observations**, and **all five feasible observed checkout workflows** completed with confirmation. The two impossible requests that expected confirmation remain strict misses. The original mixed confirmation metric is retained in the evidence at 38/40.
+
+The retained attempts averaged **2.35 tools**, with **5.36 s P50**, **9.49 s P95** and **330,757 recorded tokens**. Gemini 3.1 Flash-Lite generated all 40 retained model turns. The retained attempts made 118 provider requests, including one quota response from the primary before fallback. Ten superseded infrastructure attempts were preserved across checkpoints, five provider quota errors, four provider-unreachable errors and one disconnected HTTP response. Including known superseded usage, Gemini reported **364,442 tokens** across the measured attempts. An in-flight attempt lost during a transport disconnect had no recoverable telemetry. Free-tier cost is estimated at $0.
+
+Across the same 36 IDs completed by the old and new releases, reported tokens fell from **623,468 to 310,501**, mean tool calls fell from **3.89 to 2.50**, and P50/P95 went from **11.46/46.88 s to 5.74/9.53 s**. The models differed, so these are release-level observations. The raw new result was 29 strict and 34 catalogue-aware. Review credited one grounded shellfish refusal that the prior matcher missed. Applying the stricter clarification check to the old trace yields 30 strict and 34 catalogue-aware, with the already published baseline preserved. [Fixed-revision evidence](../evals/results/render-992e009-summary.json)
+
+The independently written swap and high-value Hinglish checkout passed. The vegetarian refusal initially hit quota. On retry it performed no basket mutation and returned no preview, but did not explain the dietary conflict. That remains a quality failure.
+
+| Trace evidence | Root cause and release behavior |
+| --- | --- |
+| Exact-restaurant or dish mismatch and impossible group order | The named restaurant discrepancy and unavailable named dishes come from the source catalogue and user profile. Safe alternatives need visible tool evidence and a fresh decision. The provider still sometimes searches too broadly before reporting no match. |
+| Vague request and quantity-only edits on an empty cart | The prior vague case showed actual dishes before asking a question. The new runtime asked before using tools. A quantity-only edit needs an existing item, and the observed passing cases read the basket then clarified. |
+| Delegated checkout | The isolated model trial sometimes listed matches and asked the user to choose even after an explicit instruction to order something. The release asks the model to select from ranked matches and uses a bounded reminder after an explicitly delegated turn. The public spicy checkout produced a preview and waited for approval. |
+| Dietary discovery without a cuisine | The fallback repeatedly interpreted useful dietary restrictions as incomplete. This remains a genuine model quality miss when the catalogue has compliant dishes. |
+| Provider and host interruptions | Daily quota blocked Gemini 3.5 Flash-Lite. Other attempts encountered 429s, provider timeouts or a disconnected HTTP response. Checkpointed retries are pinned to the same public commit. |
+
+The external SDK audit on this revision validated the eight required input and output schemas and exercised authenticated checkout, diet and allergen denial, retained budget, closed restaurants, cross-account cart and order isolation, expired and replayed previews, separate high-value approval, and catalogue description filtering. The idle recovery loop first received the expected commit and a healthy response at **31.61 seconds** after failed attempts. A fresh order placed over Render was independently visible in Neon. Chrome Incognito showed Breakfast picks, and the authenticated suggestion API returned four eligible restaurants at the local breakfast time.
+
+Chromium verified dictation as an editable draft and passed a speech-synthesis invocation and stop test using a browser test double. Physical microphone use and audible playback require a participant check. Weather and group ordering are outside the verified release. Open-Meteo's free public weather endpoint limits use to non-commercial purposes. [Open-Meteo terms](https://open-meteo.com/en/terms)
 
 ## Release conditions
 

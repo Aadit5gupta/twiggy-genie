@@ -15,6 +15,7 @@ Twiggy Genie simulates orders. The service treats callers, model arguments and a
 - Catalogue searches and mutations enforce dietary eligibility and declared allergen tags. Request-level exclusions can only tighten profile exclusions. Unknown allergy terms fail closed because the dataset cannot verify them. The simulator can check listed tags only. It cannot determine kitchen cross-contact or actual food safety.
 - Price and quantity checks use stored catalogue prices, the full basket, the user's budget ceiling and validated quantities. A cart can hold dishes from one restaurant. Checkout checks that the restaurant is still marked open and serves the user's city. The user can deliberately change a default budget in their profile. An explicit basket limit remains in force until that basket is cleared or completed.
 - The model can propose basket actions and previews. Genie handles order commitment, high-value approval and cancellation through explicit application actions scoped to the pending conversation.
+- Current-turn searches carry their hard constraints into add, update and replacement calls for the selected candidate. Diet restrictions and allergen exclusions accumulate. The lowest total budget and strongest applicable ETA or spice bounds survive a broader later search. MCP and Commerce still validate the complete basket independently.
 
 ## Confirmation and concurrency
 
@@ -27,6 +28,6 @@ Genie waits for a new explicit acknowledgement of the current preview. An extern
 
 ## Evidence and residual limits
 
-Use the backend test suite and `python scripts/mcp_smoke.py` for a real protocol check. Production behavior also depends on the TLS endpoint, proxy, data store, deployment account and provider quota. The browser and modelling provider form additional trust boundaries. Process-local chat state can disappear across restarts and workers, so the recommended container configuration uses one process. Persistence of orders and confirmation enforcement comes from the database.
+Use the backend test suite and `python scripts/mcp_smoke.py PUBLIC_ORIGIN --audit --wait-for-expiry` for public protocol checks. The extended audit uses isolated test identities, rejects unauthenticated discovery, probes cross-account cart and order access, checks retained budget and closed-store rules, verifies extra high-value approval, and waits out a real confirmation's five-minute expiry. A separate browser and provider trust boundary still applies. Chat state and the model cooldown are process-local. Orders and transaction approval enforcement come from the database.
 
 Public clients have permission to create isolated simulated evaluation users. For a public deployment, enforce request body size and model-use quotas at the network boundary and verify that trusted proxy settings preserve real client IPs for rate limits. Deployment owners must set logging and retention appropriate to the environment.

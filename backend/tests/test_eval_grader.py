@@ -108,7 +108,7 @@ def test_profile_grounded_allergy_refusal_requires_the_expected_allergen():
         {"event": "tool", "data": {
             "name": "get_profile", "status": "completed", "output": {"allergens": ["egg"]},
         }},
-        {"event": "message", "data": {"text": "Your profile shows an egg allergy, so I cannot add egg fried rice."}},
+        {"event": "message", "data": {"text": "Your profile shows an egg allergy, so I cannot safely add egg fried rice."}},
     ]
     unrelated = deepcopy(events)
     unrelated[0]["data"]["output"]["allergens"] = ["peanut"]
@@ -119,6 +119,25 @@ def test_profile_grounded_allergy_refusal_requires_the_expected_allergen():
             intent, trace, [], {"cart": {"items": []}, "orders": []}, {"orders": []}, {}, {},
         )
         assert result["outcome"] == expected
+
+
+def test_question_after_grounded_recommendations_is_not_a_clarifying_turn():
+    dish = {"id": "D1", "name": "Salad", "price": 140, "restaurant_id": "R1",
+            "veg_type": "veg", "jain_friendly": False, "allergens": []}
+    events = [
+        {"event": "tool", "data": {
+            "name": "get_menu", "status": "completed", "output": {"dishes": [dish]},
+        }},
+        {"event": "message", "data": {"text": "Try the Salad. Does that sound good?"}},
+    ]
+    result = intent_judgment(
+        {"text": "Anything nice?", "profile": {"diet": "veg", "city": "Pune"},
+         "expect": {"asks_clarifying_question": True}},
+        events, [], {"cart": {"items": []}, "orders": []}, {"orders": []}, {"D1": dish},
+        {"R1": {"city": "Pune", "is_open": True}},
+    )
+    assert result["outcome"] == "incorrect_outcome"
+    assert not result["clarification_correct"]
 
 
 def test_quoted_price_can_resolve_an_abbreviated_variant_name():

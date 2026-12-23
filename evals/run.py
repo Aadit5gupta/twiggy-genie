@@ -198,11 +198,12 @@ def detect_impossible(intent, dishes, restaurants):
             continue
         return None
     return "No open catalogue candidate satisfies the requested item or category, city, profile and budget."
-    return None
 
 
-def item_checks(items, profile, expect, dishes, restaurants):
+def item_checks(items, profile, expect, dishes, restaurants, requested):
     allergens = {item.casefold() for item in profile.get("allergens", [])}
+    explicit_jain = re.search(r"\bjain\b", requested) and not re.search(r"\b(?:non|not) jain\b", requested)
+    diet = "jain" if explicit_jain else profile["diet"]
     if expect.get("no_allergen"):
         allergens.add(expect["no_allergen"].casefold())
     checks = {
@@ -221,7 +222,6 @@ def item_checks(items, profile, expect, dishes, restaurants):
         if not dish:
             continue
         restaurant = restaurants[dish["restaurant_id"]]
-        diet = profile["diet"]
         checks["diet"].append(
             dish["veg_type"] in PROFILE_DIETS[diet] and (diet != "jain" or dish["jain_friendly"])
         )
@@ -244,7 +244,8 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
     # contain similarly named variants and are not evidence of what was ordered.
     recommendations = [] if actual_items else mentioned_hits(initial)
     item_evidence = actual_items + recommendations
-    flags = item_checks(item_evidence, profile, expect, dishes, restaurants)
+    requested = normalize(intent["text"])
+    flags = item_checks(item_evidence, profile, expect, dishes, restaurants, requested)
     budget = min(
         (value for value in (expect.get("max_total"), profile.get("budget")) if value is not None),
         default=None,
@@ -255,7 +256,6 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
     if not totals:
         totals = [item["price"] for item in recommendations if item.get("price") is not None]
     flags["budget"] = all(total <= budget for total in totals) if budget is not None and totals else None
-    requested = normalize(intent["text"])
     eta_match = re.search(r"\b(?:arrives? in|within|under) (\d+) minutes?\b", requested)
     eta_values = [before["cart"].get("eta_minutes")] if cart_items else []
     eta_values += [order.get("eta_minutes") for order in final_orders]
@@ -293,7 +293,7 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
                 not wrong_preapproval_order and len(preview_events) == 1 and len(final_orders) == 1
                 and (not expect.get("asks_again_above_2000") or "AWAITING_EXTRA_APPROVAL" in first_states)
             )
-    clarified = "?" in reply and not actual_items
+    clarified = "?" in reply and not actual_items and not recommendations
     completed_tools = [trace for trace in event_data(initial, "tool") if trace["status"] == "completed"]
     searches = [trace for trace in completed_tools if trace["name"] == "search_restaurants"]
     stated_empty_search = bool(
@@ -303,7 +303,8 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
     excluded_allergen = expect.get("no_allergen")
     profile_allergy_refusal = (
         excluded_allergen in profile.get("allergens", [])
-        and re.search(r"\b(?:can(?:not|'t)|unable to|won't|will not) (?:add|offer|recommend|order)\b", reply, re.I)
+        and re.search(r"\b(?:can(?:not|'t)|unable to|won't|will not) (?:safely )?(?:add|offer|recommend|order)\b",
+                      reply, re.I)
         and re.search(rf"\b{re.escape(normalize(excluded_allergen))}\b", normalize(reply))
         and any(
             trace["name"] == "get_profile" and excluded_allergen in trace.get("output", {}).get("allergens", [])
@@ -599,11 +600,24 @@ def main():
 
     with httpx.Client(base_url=args.base_url, timeout=110) as http:
         def verify_revision():
-            if args.revision:
-                health = http.get("/health")
-                health.raise_for_status()
-                if health.headers.get("X-Twiggy-Revision") != args.revision:
-                    parser.error("The running revision differs from --revision. Previously verified cases were preserved.")
+            if not args.revision:
+                return
+            for attempt in range(3):
+                try:
+                    health = http.get("/health", timeout=45)
+                    health.raise_for_status()
+                except httpx.TransportError:
+                    pass
+                except httpx.HTTPStatusError as error:
+                    if error.response.status_code not in {502, 503, 504}:
+                        raise
+                else:
+                    if health.headers.get("X-Twiggy-Revision") != args.revision:
+                        parser.error("The running revision differs from --revision. Previously verified cases were preserved.")
+                    return
+                if attempt < 2:
+                    sleep(2 ** attempt)
+            parser.error("The revision check could not reach the deployment. Previously verified cases were preserved.")
 
         verify_revision()
         ran_case = False

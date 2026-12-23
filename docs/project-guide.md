@@ -101,15 +101,15 @@ User-scoped writes serialize through `BEGIN IMMEDIATE` in SQLite and a user row 
 
 1. The browser sends a message, a conversation ID and optionally an explicit action to `POST /api/chat`, then reads the SSE response.
 2. Genie reserves that account and conversation's active turn and opens an MCP client using the caller's bearer. It initializes against the actual `/mcp` endpoint.
-3. In a model-driven turn it discovers MCP tools, takes an allowlisted subset and converts each tool's JSON Schema into a Gemini function declaration. Gemini Flash-Lite is the default configurable model. The provider call uses the native `generateContent` API with automatic function selection.
+3. In a model-driven turn it discovers MCP tools, takes an allowlisted subset and converts each tool's JSON Schema into a Gemini function declaration. It removes schema annotations while keeping argument validation and constraints. The provider call uses the native `generateContent` API with automatic function selection.
 4. Gemini returns typed `functionCall` parts. Genie verifies that the name is in the discovered set and that the arguments have object shape. Further type, policy and ownership validation occurs in MCP and Commerce. Calls execute in their returned order.
 5. Genie sends allowlisted results back as `functionResponse` parts. It echoes the provider call ID when present and preserves original model content, including opaque thought signatures, within that turn. Those signatures support the provider's continuation protocol and stay outside the UI.
-6. Gemini receives the results and can choose another tool or return final text. The turn is bounded by eight model iterations, 12 tool calls and a 95-second deadline. Exact duplicate successful mutations inside one turn reuse the earlier result. Separate user requests can each request an additional cart mutation.
+6. Gemini receives the results and can choose another tool or return final text. Identical catalogue reads reuse their result within a turn, clearing after a basket mutation. The chosen dish retains hard bounds from its search. A successful terminal preview produces the final checkout summary without another model request. The turn is bounded by eight model iterations, 12 tool calls and a 95-second deadline.
 7. The browser receives real tool start and completion events, state updates, previews and final text. The agent emits usage from provider metadata when available. SSE carries application events immediately and delivers the complete model reply when the provider finishes.
 
 The model can discover items, update the cart, prepare a preview and read order history. Place and high-value approval are implemented as explicit application actions; they are excluded from the model's tool set. Its proposed cancellation tool checks the referenced order through MCP tracking and records a pending cancellation. The following explicit user action performs the cancellation call.
 
-Genie keeps up to 12 recent conversation messages per session, 512 sessions with a one-hour idle lifetime, and eight simultaneous model turns per process. Cart state outlives a conversation because the cart belongs to the authenticated account in the database. New chat conversations share the user's cart but have separate pending actions.
+Genie keeps up to eight recent messages per session, 512 sessions with a one-hour idle lifetime, and eight simultaneous model turns per process. It trims long prior assistant replies and retains the user's text. Cart state outlives a conversation because the cart belongs to the authenticated account in the database. New chat conversations share the user's cart but have separate pending actions. A Gemini quota error can route a new turn to the fallback. An active turn with a native continuation stays on the original model.
 
 ## 5. Recommendations and constraints
 
@@ -171,15 +171,15 @@ The React interface provides signup, profile onboarding, a conversation view, ca
 
 | Evidence | What it supports |
 | --- | --- |
-| Backend test run | 67 passed and one skipped. Coverage includes authentication, ownership, quantities, budget, profile/cart/price changes, confirmation expiry and replay, high-value approval, orders and concurrent submissions. The skipped test requires an isolated PostgreSQL URL (`PG_TEST_URL`). |
+| Backend tests | Cover authentication, retained constraints, expiry, replay, isolation, high-value approval and concurrent submission. CI also runs the PostgreSQL transaction check with an isolated PostgreSQL 17 instance. |
 | Catalogue safety integration tests | The actual eight injected descriptions stay out of MCP results. The actual closed restaurant records cannot enter an orderable cart. |
 | Agent integration test | A controlled model fixture drives real SDK tool calls, the function-call ID and thought signature survive continuation, and database placement follows separate approval. The model fixture does not measure model reasoning or prediction quality. |
-| External SDK smoke test | Local Streamable HTTP initialization, discovery and an authenticated order flow, including policy rejection and replay prevention. |
+| External SDK smoke test | The public Streamable HTTP server supports authenticated initialization, typed discovery, full checkout, policy rejection and replay prevention. |
 | Frontend TypeScript check | The UI passed `tsc --noEmit` with the checked-in configuration. |
-| Official-intent run | 40 attempted against the local evaluation/token and chat routes. All reported an unavailable Gemini credential, so zero live-model cases completed. Live-model quality, latency percentiles, token usage and cost remain unmeasured. |
-| Hosted application | Public application, hosted PostgreSQL, independent-network MCP, idle wake latency and hosted incognito access remain pending. |
+| Official-intent runs | The baseline and subsequent fixed-release reports describe observed quality, latency, tokens and provider interruptions. [Verification report](verification.md) |
+| Hosted application | Render serves the public application, and Neon stores orders. The deployed demo and current meal suggestions were checked in Chrome Incognito. |
 
-The evaluator in [evals/run.py](../evals/run.py) creates a new evaluation identity per intent, observes the real SSE trace and reads cart and order state from the backend. It only sends scripted approval after an actual preview and matching confirmation state. It checks IDs, listed allergen and diet tags, totals and order state against the private catalogue, tracks expected clarifications and refusals, and labels infrastructure failures. Clarification and refusal wording currently uses conservative rules and merits human review. Reports preserve strict expectations and a catalogue-aware interpretation separately. The distributable [unconfigured run report](../evals/results/official-unconfigured.json) omits the source prompts and trace payloads.
+The evaluator in `evals/run.py` creates a fresh evaluation identity per intent, observes the real SSE trace and reads cart and order state. It sends scripted approval only after an actual preview and matching state. It verifies the declared Render Git SHA, checks source catalogue facts and records infrastructure failures. Reviewed reports distinguish feasible checkout workflow completion from premature placement and record strict and catalogue-aware results. Public reports omit the source prompts and trace payloads. [Verification report](verification.md)
 
 ```sh
 python scripts/audit_data.py
@@ -187,7 +187,7 @@ python -m pytest -q
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
 python scripts/mcp_smoke.py http://127.0.0.1:8000
-python evals/run.py --base-url http://127.0.0.1:8000 --limit 40
+python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
 ### Deployment and trade-offs
@@ -197,7 +197,7 @@ The container builds the React bundle with Node, runs FastAPI on Python 3.12 and
 | Choice | Why it fits | Where it runs out |
 | --- | --- | --- |
 | One service with separate adapters | The two interfaces share policy without cross-service duplication. Deployment needs one application. | Scaling the browser, model gateway and MCP independently would require further boundaries. |
-| Structured retrieval and a simple score | Prices, filters and ranking are explainable and verifiable at 3,000 dishes. | City-scoped search currently reads each matching restaurant's dishes. A larger catalogue would benefit from indexed text search and batched retrieval. |
+| Structured retrieval and a simple score | Prices, filters and ranking are explainable and verifiable at 3,000 dishes. Eligible restaurants' dishes are loaded in one batch. | A larger catalogue may benefit from indexed text search and database-side ranking. |
 | SQLite locally, PostgreSQL option | Local reproducibility with a clear row-locking path for hosted accounts. | SQLite serializes writes database-wide. Hosted database and proxy behaviour require separate verification. |
 | Stateless MCP transport and in-memory chat | A small runtime can serve protocol requests with account state in the database. | Restarts or multiple workers lose pending chat state unless a shared session store is introduced. |
 | Lazy lifecycle reconciliation | No queue or scheduler is needed for a simulated timeline. | Real providers need external state, event durability and retry strategies beyond the simulator. |
@@ -207,7 +207,7 @@ The container builds the React bundle with Node, runs FastAPI on Python 3.12 and
 
 **Where does AI add value?**
 
-It translates natural language into typed decisions, handles references such as “make it two,” asks clarifying questions and synthesizes a response from real data. Prices, inventory constraints, basket state and order decisions come from code and the database. Verification of the live model's ability to do that at competition quality is pending.
+It translates natural language into typed decisions, handles references such as “make it two,” asks clarifying questions and synthesizes a response from real data. Prices, catalogue constraints, basket state and order decisions come from code and the database. Public ordering and the official benchmark exercise that boundary. [Verification report](verification.md)
 
 **Why use MCP when the application already has REST?**
 
@@ -252,6 +252,10 @@ The catalogue is small and needs interpretable filters over numeric and categori
 **How do you know the assistant obeys new constraints?**
 
 The evaluator checks actual basket and order state against source rows, and the service enforces every constraint passed into it. Stored dietary and allergen constraints apply independently of model extraction. A preference expressed only in a chat turn still depends on correct semantic extraction; that is a live-model evaluation question.
+
+**How did you measure model context overhead?**
+
+The baseline’s recorded input was about 99% of total tokens. A matched Gemini token-count test used the same synthetic question and MCP tools with the old and new prompts. It counted 3,067 input tokens before and 2,332 after. The larger live benchmark also captures different journeys, provider behavior and model choice, so its change is a measured release outcome and does not isolate any single optimization.
 
 **Why does the app use SSE?**
 

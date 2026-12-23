@@ -150,3 +150,28 @@ test('current meal suggestions show eligible catalogue dishes', async ({ page })
   await page.getByRole('button', { name: 'All menus', exact: true }).click()
   await expect(page.getByRole('button', { name: 'View menu' }).first()).toBeVisible()
 })
+
+test('reading a reply aloud passes its visible text to the speech service and can stop', async ({ page }) => {
+  const reply = 'Here are the vegetarian lunch options.'
+  await page.addInitScript(() => {
+    window.speechSynthesis.speak = (utterance) => {
+      document.documentElement.dataset.spokenText = utterance.text
+      document.documentElement.dataset.speechLanguage = utterance.lang
+    }
+    window.speechSynthesis.cancel = () => { delete document.documentElement.dataset.spokenText }
+  })
+  await page.route('**/api/chat', (route) => route.fulfill({
+    contentType: 'text/event-stream',
+    body: `event: message\ndata: ${JSON.stringify({ text: reply })}\n\nevent: done\ndata: {}\n\n`,
+  }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try demo', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Message Genie' }).fill('Show me a vegetarian lunch.')
+  await page.getByRole('button', { name: 'Send message' }).click()
+  await page.getByRole('button', { name: 'Read response aloud' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-spoken-text', reply)
+  await expect(page.locator('html')).toHaveAttribute('data-speech-language', 'en-IN')
+  await page.getByRole('button', { name: 'Stop reading' }).click()
+  await expect(page.getByRole('button', { name: 'Read response aloud' })).toBeVisible()
+  await expect(page.locator('html')).not.toHaveAttribute('data-spoken-text', reply)
+})

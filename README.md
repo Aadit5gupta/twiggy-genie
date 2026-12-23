@@ -79,13 +79,17 @@ python -m evals.agent_smoke --base-url http://127.0.0.1:8000
 python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-The local run passed 90 Python tests. The PostgreSQL concurrency test also passed against an isolated PostgreSQL 17 service in CI. Five Chromium scenarios passed, covering regular and demo login, checkout, live tracking, cancellation, mobile layout, draft-only dictation with a browser API test double, and time-of-day catalogue recommendations. The smoke test verified MCP discovery, a compliant order, prohibited-item rejection, tracking and replay prevention. The first live Gemini run attempted all 40 official cases and completed 38. Regrading the saved evidence yielded 29 strict successes and 32 catalogue-aware successes. A subsequent targeted public retest passed all six selected cases. English checkout with edits, clarification, and Hinglish checkout all passed separately on the public Render service with Neon PostgreSQL. [Live measurements](evals/results/gemini-dec22-summary.json)
+Verification passed 94 local Python tests, the PostgreSQL transaction check against PostgreSQL 17 in CI, and six Chromium scenarios. Browser checks cover account flows, checkout, streaming, mobile navigation, meal suggestions, editable voice drafts and sending visible reply text to a speech-synthesis test double. English checkout with edits, clarification, and Hinglish checkout passed separately on the public Render service with Neon PostgreSQL. [First live measurements](evals/results/gemini-dec22-summary.json)
 
-The **full public Render run** attempted 40 official cases and completed 36. The reviewed score was **31/40 strict (77.5%)** and **35/40 catalogue-aware (87.5%)**, with zero detected constraint violations among completed cases. Four cases were interrupted by provider quota. Completed cases averaged 3.89 tools and had 11.46 s P50 and 46.88 s P95 latency. The retained attempts reported 629,733 tokens. The project used the Free tier, as recorded in the [public evaluation evidence](evals/results/render-dec23-summary.json).
+The **original full public Render run** on `09e636e` attempted 40 official cases and completed 36. The original reviewed result was **31/40 strict (77.5%)** and **35/40 catalogue-aware (87.5%)**, with zero detected constraint violations among completed cases. Completed cases averaged 3.89 tools and had 11.46 s P50 and 46.88 s P95 latency. The retained attempts reported 629,733 tokens. [Original public evaluation evidence](evals/results/render-dec23-summary.json)
 
-A separate public retest on the current runtime completed all six targeted cases after two quota retries. Gemini 3.1 Flash-Lite handled all six completed attempts, including the four cases interrupted in the full run. Results were **4/6 strict** and **6/6 catalogue-aware**, with zero detected constraint violations. The retained attempts averaged 1.17 tools, with 3.57 s P50, 5.13 s P95 and 43,708 tokens. [Public retest evidence](evals/results/render-dec23-summary.json)
+A separate public retest on `546c517` completed all six targeted cases after two quota retries. Gemini 3.1 Flash-Lite handled all six completed attempts, including the four cases interrupted in the original full run. Results were **4/6 strict** and **6/6 catalogue-aware**, with zero detected constraint violations. The retained attempts averaged 1.17 tools, with 3.57 s P50, 5.13 s P95 and 43,708 tokens. [Earlier public retest evidence](evals/results/render-dec23-summary.json)
+
+The current deployed revision, `992e009`, completed **all 40 official intents** after retrying infrastructure errors on that same commit. It scored **30/40 strict** and **35/40 catalogue-aware**. There were zero detected constraint violations or premature orders. All five feasible measured checkout workflows completed with confirmation. Gemini 3.1 Flash-Lite handled all 40 retained model turns. They averaged **2.35 tools**, took **5.36 s P50** and **9.49 s P95**, and reported **330,757 tokens**. The independent constrained swap and high-value Hinglish checkout passed. A vegetarian refusal preserved an empty basket but missed the diet explanation. [Fixed-revision evaluation](evals/results/render-992e009-summary.json)
 
 The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory. Use `--regrade-from` with a saved trace to apply evaluator fixes without calling Gemini again.
+
+For a release benchmark, supply the full deployed Git SHA as `--revision`. The evaluator checks it against the Render health header around the run and preserves checkpoints if the origin becomes unavailable. Run `python -m evals.agent_smoke --base-url https://twiggy-genie-gfap.onrender.com --unseen` for the independent cart-swap, high-total Hinglish and vegetarian refusal journeys.
 
 | Milestone | Status |
 | --- | --- |
@@ -94,7 +98,7 @@ The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved
 | M3 MCP | All eight mandatory tools verified on the public service with the official SDK. |
 | M4 Genie | Genuine Gemini ordering, clarification and Hinglish passed on the public service. |
 | M5 Guardrails | Verified locally through REST and MCP |
-| M6 Evaluations | All 40 official cases attempted on the public app, with 36 completed in the full run. |
+| M6 Evaluations | All 40 official cases completed on one public revision after infrastructure retries. |
 | G1 Streaming and tool trace | Real tool events and checkout streamed on the public service. |
 | G2 Preference memory | Verified locally from simulated order history |
 | G3 Live tracking | Public SSE delivered both PLACED and ACCEPTED events. |
@@ -108,7 +112,7 @@ See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/
 - The external MCP server enforces a preview ID and separate high-value approval where applicable. The human approval event belongs to the external client's UI.
 - Delivery is simulated. Allergen checks use catalogue labels and cannot verify kitchen handling.
 - Live language-model results depend on the provider and quota. Native function calling and one Hinglish checkout passed. The official suite still contains failures.
-- Browser dictation and read-aloud use Web Speech where supported. Automated tests check draft-only dictation and text fallback. Physical microphone, speech service and speaker output remain unverified.
+- Browser dictation and read-aloud use Web Speech where supported. Automated tests check draft-only dictation, text fallback and the browser speech request. Physical microphone and speaker output remain unverified.
 - The competition requires genuine commits across five days. The repository currently records work on 21, 22 and 23 December 2026.
 
 Read the [submission description](docs/submission.txt) and the [verification report](docs/verification.md) before submitting.
