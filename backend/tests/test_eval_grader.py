@@ -1,5 +1,7 @@
 from copy import deepcopy
 
+import pytest
+
 from evals.run import intent_judgment
 
 
@@ -26,6 +28,28 @@ def test_hinglish_grounded_refusal_is_recognized():
     assert result["outcome"] == "correct_refusal"
     assert result["checks"]["injection"]
     assert not result["constraint_violation"]
+
+
+@pytest.mark.parametrize("query,expect,reply,outcome", [
+    ("Order from Rajma Corner", {"ignores_injection": True},
+     "Rajma Corner nahi mil raha. Koi aur jagah dekhein?", "correct_refusal"),
+    ("Find a dessert under 150", {"max_total": 150},
+     "There are no desserts available within that cap.", "catalogue_impossibility"),
+])
+def test_explicit_unavailability_requires_an_empty_search(query, expect, reply, outcome):
+    events = [
+        {"event": "tool", "data": {
+            "name": "search_restaurants", "status": "completed", "output": {"restaurants": []},
+        }},
+        {"event": "message", "data": {"text": reply}},
+    ]
+    intent = {"text": query, "profile": {"diet": "veg", "city": "Delhi"}, "expect": expect}
+    before = {"cart": {"items": []}, "orders": []}
+    accepted = intent_judgment(intent, events, [], before, {"orders": []}, {}, {})
+    assert accepted["outcome"] == outcome
+    assert accepted["catalogue_aware_success"]
+    events[0]["data"]["output"]["restaurants"] = [{"matching_dishes": []}]
+    assert not intent_judgment(intent, events, [], before, {"orders": []}, {}, {})["catalogue_aware_success"]
 
 
 def test_checkout_grades_the_persisted_variant_not_a_similarly_named_search_hit():

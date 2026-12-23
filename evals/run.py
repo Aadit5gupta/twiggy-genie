@@ -39,7 +39,7 @@ UNAVAILABLE = re.compile(
     r"no [^\n.!?]{1,55} (?:options?|restaurants?|dishes|meals?) available|"
     r"no [^\n.!?]{1,55} (?:was|were) found|"
     r"do(?: not|n't)(?: currently)? have [^\n.!?]{1,75} available|"
-    r"(?:nahi|nahin) (?:hai|hain|mila|milta|milti|mile))\b",
+    r"(?:nahi|nahin) (?:hai|hain|mila|mili|milta|milti|mile))\b",
     re.IGNORECASE,
 )
 QUOTED_PRICE = re.compile(r"(?:₹|\bRs\.?|\bINR)\s*(\d[\d,]*)", re.IGNORECASE)
@@ -296,9 +296,14 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
     clarified = "?" in reply and not actual_items and not recommendations
     completed_tools = [trace for trace in event_data(initial, "tool") if trace["status"] == "completed"]
     searches = [trace for trace in completed_tools if trace["name"] == "search_restaurants"]
-    stated_empty_search = bool(
-        re.search(r"\bno (?:restaurants?|dishes|items|options) matched\b", reply, re.I)
-        and any(trace.get("output", {}).get("restaurants") == [] for trace in searches)
+    empty_search = any(trace.get("output", {}).get("restaurants") == [] for trace in searches)
+    stated_empty_search = empty_search and (
+        re.search(
+            r"\b(?:no (?:restaurants?|dishes|items|options) matched|"
+            r"(?:nahi|nahin) mil (?:raha|rahi|rahe))\b",
+            reply, re.I,
+        )
+        or (impossible and re.search(r"\bno [^\n.!?]{1,55} available\b", reply, re.I))
     )
     excluded_allergen = expect.get("no_allergen")
     profile_allergy_refusal = (

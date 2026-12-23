@@ -470,8 +470,12 @@ class ChatTurn:
         ]
         hinglish = bool(re.search(r"\b(?:bina|chahiye|mujhe|khana|batao)\b", self.request.message, re.I))
         if not matches:
-            yield self.reply("Aapki conditions par koi dish nahi mili." if hinglish else
-                             "No dishes were found that match your dietary requirements and other filters.")
+            if hinglish:
+                category = f"{filters.cuisine} " if filters.cuisine else ""
+                yield self.reply(f"Aapki conditions par koi {category}dish nahi mili.")
+            else:
+                category = f" among {filters.cuisine} options" if filters.cuisine else ""
+                yield self.reply(f"No dishes were found{category} that match your dietary requirements and other filters.")
             return
         heading = "Aapki conditions ke hisaab se:" if hinglish else "These options match your filters:"
         lines = [f"• {dish['name']} — ₹{dish['price']} at {venue}" for venue, dish in matches]

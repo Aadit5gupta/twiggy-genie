@@ -50,6 +50,11 @@ def test_gemini_records_one_transport_retry_with_bounded_read_time(monkeypatch):
      {"city": "Mumbai", "allergens": ["peanut", "shellfish"], "budget": 600}),
     ("Recommend non-veg options in New Delhi, without nuts or soy",
      {"diet": "nonveg", "city": "Delhi", "allergens": ["peanut", "soy", "tree_nut"]}),
+    ("Show South Indian vegetarian breakfast in Delhi under 500 rupees without dairy",
+     {"diet": "veg", "city": "Delhi", "allergens": ["dairy"], "meal_period": "breakfast",
+      "cuisine": "South Indian", "budget": 500}),
+    ("Mujhe Mumbai mein street food chahiye bina shellfish aur soya",
+     {"city": "Mumbai", "allergens": ["shellfish", "soy"], "cuisine": "Street Food"}),
 ])
 def test_complete_dietary_discovery_preserves_filters(message, expected):
     search = dietary_search(message)
@@ -63,6 +68,8 @@ def test_complete_dietary_discovery_preserves_filters(message, expected):
     "Jain or non-veg options", "Not vegetarian", "A gluten-free paneer dosa",
     "Vegetarian, allergic to peanuts and sesame", "Option for two without peanuts",
     "Find gluten-free food between 250 and 400",
+    "Find vegetarian North Indian or Chinese meals", "Order Chinese food without soy",
+    "Show vegetarian food but not North Indian", "Get me a gluten-free vegetable biryani",
 ])
 def test_partial_or_non_discovery_text_stays_with_the_model(message):
     assert dietary_search(message) is None

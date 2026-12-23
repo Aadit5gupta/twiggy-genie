@@ -129,6 +129,16 @@ def test_dietary_discovery_uses_actual_mcp_without_gemini_or_cart_mutation(shop,
             assert event_data(events, "done")[0]["provider_requests"] == 0
             assert event_data(events, "done")[0]["tool_calls"] == 1
             assert not (await http.get("/api/cart")).json()["items"]
+            unavailable = await http.post("/api/chat", json={"message": "Find North Indian food in Bengaluru without gluten"})
+            unavailable.raise_for_status()
+            unavailable_events = list(parse_sse(unavailable.text.splitlines()))
+            assert event_data(unavailable_events, "tool")[0]["input"]["cuisine"] == "North Indian"
+            assert event_data(unavailable_events, "tool")[1]["output"]["restaurants"] == []
+            assert "No dishes were found among North Indian options" in event_data(unavailable_events, "message")[0]["text"]
+            assert not event_data(unavailable_events, "preview")
+            assert event_data(unavailable_events, "done")[0]["provider_requests"] == 0
+            assert event_data(unavailable_events, "done")[0]["tool_calls"] == 1
+            assert not (await http.get("/api/cart")).json()["items"]
             vague = await http.post("/api/chat", json={"message": "Something nice"})
             vague_events = list(parse_sse(vague.text.splitlines()))
             assert not event_data(vague_events, "tool")
