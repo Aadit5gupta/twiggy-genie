@@ -1,11 +1,43 @@
 import asyncio
 
+import pytest
+
 from backend.agent import ChatRequest, ChatTurn, Conversation, Pending, sanitize
+from backend.discovery import dietary_search
 
 
 class UnusedClient:
     async def call_tool(self, name, arguments):
         raise AssertionError(f"No MCP call expected for {name}")
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("Suggest a vegetarian meal in Chennai without dairy under ₹300",
+     {"diet": "veg", "city": "Chennai", "allergens": ["dairy"], "budget": 300}),
+    ("Mujhe Pune mein Jain khana chahiye bina soya aur peanut",
+     {"diet": "jain", "city": "Pune", "allergens": ["peanut", "soy"]}),
+    ("Are there eggetarian lunch options in Delhi under Rs. 550, dairy-free?",
+     {"diet": "eggetarian", "city": "Delhi", "allergens": ["dairy"], "meal_period": "lunch", "budget": 550}),
+    ("Find meals around Bombay without shellfish and peanuts, up to 600",
+     {"city": "Mumbai", "allergens": ["peanut", "shellfish"], "budget": 600}),
+    ("Recommend non-veg options in New Delhi, without nuts or soy",
+     {"diet": "nonveg", "city": "Delhi", "allergens": ["peanut", "soy", "tree_nut"]}),
+])
+def test_complete_dietary_discovery_preserves_filters(message, expected):
+    search = dietary_search(message)
+    assert search is not None
+    assert search.model_dump(exclude_defaults=True, exclude={"limit"}) == expected
+
+
+@pytest.mark.parametrize("message", [
+    "Something nice", "Make it two", "Replace it with vegetarian food",
+    "Add a vegetarian lunch without dairy", "Is this dish gluten-free?",
+    "Jain or non-veg options", "Not vegetarian", "A gluten-free paneer dosa",
+    "Vegetarian, allergic to peanuts and sesame", "Option for two without peanuts",
+    "Find gluten-free food between 250 and 400",
+])
+def test_partial_or_non_discovery_text_stays_with_the_model(message):
+    assert dietary_search(message) is None
 
 
 def action_output(turn, action):

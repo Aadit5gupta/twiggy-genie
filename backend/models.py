@@ -125,10 +125,21 @@ class Match(Restaurant):
 
 class SearchResult(BaseModel):
     restaurants: list[Match]
+    restriction_conflicts: list[Literal["diet_restricted", "allergen_restricted", "allergen_unverified"]] = Field(
+        default_factory=list, exclude_if=lambda values: not values,
+    )
+
+
+class WeatherHint(BaseModel):
+    city: str
+    condition: Literal["rain", "hot", "cool", "mild"]
+    degrees_c: int
+    forecast_at: str
 
 
 class MealRecommendations(SearchResult):
     meal_period: MealPeriod
+    weather: WeatherHint | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class MenuResult(BaseModel):

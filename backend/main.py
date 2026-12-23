@@ -27,6 +27,7 @@ from .models import (
     Placement, Preview, Profile, Search, SearchResult, UpdateItem,
 )
 from .policy import CommerceError
+from .weather import CityForecasts
 
 logger = logging.getLogger("twiggy.http")
 API_BODY_LIMIT = 32 * 1024
@@ -106,8 +107,10 @@ def create_app(database=None, *, clock=None):
     @asynccontextmanager
     async def lifespan(application):
         await run_in_threadpool(db.initialize)
-        async with mcp.session_manager.run(), httpx.AsyncClient(timeout=25) as gemini_http:
+        async with (mcp.session_manager.run(), httpx.AsyncClient(timeout=25) as gemini_http,
+                    httpx.AsyncClient() as weather_http):
             application.state.gemini_http = gemini_http
+            application.state.forecasts = CityForecasts(weather_http, db)
             yield
 
     app = FastAPI(title="Twiggy Commerce", version="1.0.0", lifespan=lifespan)
@@ -197,8 +200,12 @@ def create_app(database=None, *, clock=None):
         return commerce.search(uid, params)
 
     @app.get("/api/restaurants/recommend-now", response_model=MealRecommendations)
-    def recommend_now(uid: str = Depends(current_user)):
-        return commerce.recommend_now(uid)
+    async def recommend_now(request: Request, weather: bool = False, uid: str = Depends(current_user)):
+        forecast = None
+        if weather:
+            profile = await run_in_threadpool(commerce.profile, uid)
+            forecast = await request.app.state.forecasts.get(profile["city"])
+        return await run_in_threadpool(commerce.recommend_now, uid, forecast)
 
     @app.get("/api/restaurants/{restaurant_id}/menu", response_model=MenuResult)
     def get_menu(restaurant_id: str, uid: str = Depends(current_user)):

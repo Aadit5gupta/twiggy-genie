@@ -74,6 +74,11 @@ order_events = Table(
     Column("order_id", ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True),
     Column("status", String(24), primary_key=True), Column("at", Float, nullable=False),
 )
+weather_forecasts = Table(
+    "weather_forecasts", metadata, Column("city", String(40), primary_key=True),
+    Column("next_refresh", Float, nullable=False), Column("last_modified", String(80)),
+    Column("series", JSON, nullable=False),
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 

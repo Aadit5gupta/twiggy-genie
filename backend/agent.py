@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from .discovery import dietary_search
 from .models import Constraints, Search
 from .policy import CommerceError, merged_constraints
 
@@ -48,7 +49,7 @@ SAFE_FIELDS = frozenset("""
     version cart_version expires_at requires_extra_approval requires_approval
     delivery_address delivery_city address constraints budget max_eta_minutes min_spice_level
     max_spice_level status status_events events orders created_at updated_at
-    placed_at timestamp at note minimum max_total currency
+    placed_at timestamp at note minimum max_total currency restriction_conflicts
 """.split())
 PRIVATE_MODEL_FIELDS = {"delivery_address", "address"}
 AFFIRMATIVE = {
@@ -67,7 +68,7 @@ SYSTEM_PROMPT = """You are Genie, Twiggy's food-ordering assistant. Use English 
 
 If the request lacks a dish, cuisine, meal or useful preference, ask one question before searching. City-only simulation needs no address. A request to get, add or order food (including a named dish for a stated number of people) means build a cart and preview. If the user asks you to order something within constraints, they delegated the selection. Once search finds matches, pick the highest-ranked suitable dish, add the requested quantity, and preview without asking them to pick. Discovery means show grounded options without adding. Use meal_period for meals and cuisine Desserts for desserts. Search directly using profile defaults unless a profile detail is needed to explain a refusal. Search by dish_name and restaurant_name when specified. Use returned matching dish IDs directly. For an exact dish, an empty correctly filtered result is enough to explain unavailability. Make at most one distinct retry for a plausible synonym or a verified alternative. Keep the city, total budget, diet, allergens, spice and ETA. Ask before changing the cuisine, restaurant or budget or adding a substitute.
 
-Apply every explicit hard constraint to search and cart changes. Budget is for the full quantity, max_price is per item. Spicy means 4–5 and mild means 0–2 unless the user specifies a range. Tools enforce the saved profile. Cite the actual dish variant and its price. If allergy or diet blocks a dish, explain, and offer only independently verified safe alternatives. Do not add those until the user agrees.
+Apply every explicit hard constraint to search and cart changes. Diet and allergen requirements by themselves give enough information for discovery. Search with those filters and the user's city, with no need to ask for a cuisine. Budget is for the full quantity, max_price is per item. Spicy means 4–5 and mild means 0–2 unless the user specifies a range. Tools enforce the saved profile. Cite the actual dish variant and its price. If search reports a diet or allergy conflict, explain that restriction. Offer only independently verified alternatives and wait before adding one.
 
 For cart edits read the cart when needed. An empty or ambiguous cart needs a question. Set quantity and use the atomic replace tool for swaps, with use_cart_constraints on searches. Clear only when requested. Preview after successful cart changes. A preview is the last step in the model turn. The app handles human confirmation and extra approval above ₹2,000.
 
@@ -193,7 +194,13 @@ class Gemini:
             }
             for attempt in range(3):
                 self.requests += 1
-                response = await self.client.post(url, headers={"x-goog-api-key": self.key}, json=request)
+                try:
+                    response = await self.client.post(url, headers={"x-goog-api-key": self.key}, json=request)
+                except (httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError):
+                    if attempt:
+                        raise
+                    await asyncio.sleep(0.7)
+                    continue
                 if response.status_code == 429:
                     self.quota_responses += 1
                 delay = gemini_retry_delay(response, attempt)
@@ -260,7 +267,7 @@ def model_tool_result(name: str, payload: dict) -> dict:
     dish_fields = {"id", "name", "price", "diet", "veg_type", "jain_friendly", "allergens",
                    "spice_level", "eta_minutes", "rating"}
     if name == "search_restaurants":
-        if result.get("restaurants") == []:
+        if result.get("restaurants") == [] and not result.get("restriction_conflicts"):
             result["message"] = "No catalogue items matched the supplied filters."
         for restaurant in result.get("restaurants", []):
             for key in ("open_hours", "price_band", "match_count"):
@@ -431,6 +438,32 @@ class ChatTurn:
             self.request_id, name, "error" if error else "success", duration,
         )
         return payload, error, duration
+
+    async def filtered_discovery(self, mcp: ClientSession, filters: Search) -> AsyncIterator[str]:
+        args = filters.model_dump(exclude_none=True, exclude_defaults=True)
+        name = "search_restaurants"
+        yield event("state", {"state": "RESOLVING_CONSTRAINTS"})
+        yield event("tool", {"name": name, "status": "started", "input": args})
+        payload, error, duration = await self.call(mcp, name, args)
+        yield event("tool", {
+            "name": name, "status": "error" if error else "completed",
+            "output": sanitize(payload, model=True), "duration_ms": duration,
+        })
+        if error:
+            yield self.reply(payload.get("message") or "The catalogue search could not complete.")
+            return
+        matches = [
+            (restaurant["name"], dish) for restaurant in payload["restaurants"]
+            for dish in restaurant["matching_dishes"][:1]
+        ]
+        hinglish = bool(re.search(r"\b(?:bina|chahiye|mujhe|khana|batao)\b", self.request.message, re.I))
+        if not matches:
+            yield self.reply("Aapki conditions par koi dish nahi mili." if hinglish else
+                             "No dishes were found that match your dietary requirements and other filters.")
+            return
+        heading = "Aapki conditions ke hisaab se:" if hinglish else "These options match your filters:"
+        lines = [f"• {dish['name']} — ₹{dish['price']} at {venue}" for venue, dish in matches]
+        yield self.reply("\n".join([heading, *lines]))
 
     async def explicit_action(self, mcp: ClientSession, action: str) -> AsyncIterator[str]:
         session = self.session
@@ -605,6 +638,17 @@ class ChatTurn:
                             cached_reads[fingerprint] = payload
                         if name == "search_restaurants" and not error:
                             self.remember_candidates(args, payload, candidate_constraints)
+                            conflicts = set(payload.get("restriction_conflicts", []))
+                            if args.get("dish_name") and conflicts and not cached_mutations:
+                                reason = (
+                                    "This dish is unavailable under your diet restrictions."
+                                    if conflicts == {"diet_restricted"} else
+                                    "The catalogue can't verify that it meets your allergy restrictions."
+                                    if "allergen_unverified" in conflicts else
+                                    "The matching catalogue options are unavailable under your diet or allergy restrictions."
+                                )
+                                yield self.reply(reason + " Would you like me to look for another dish?")
+                                return
                         if not error and name == "preview_order" and self.accept_preview(payload):
                             last_preview_accepted = True
                             yield event("preview", self.session.pending.for_browser())
@@ -689,6 +733,7 @@ def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
                 yield event("state", {"state": "UNDERSTANDING_REQUEST"})
                 model_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
                 action = turn.action()
+                discovery = dietary_search(request.message) if action is None else None
                 try:
                     if action is None:
                         conversation.pending = None
@@ -698,7 +743,7 @@ def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
                         conversation.cancellation_id = None
                         yield event("state", {"state": "APPROVAL_DECLINED"})
                         yield turn.reply("Approval declined. Your basket and orders are unchanged.")
-                    elif not model_key and action is None:
+                    elif not model_key and action is None and discovery is None:
                         raise ProviderError("Gemini is not configured. Manual cart review is available.")
                     else:
                         url = os.getenv("GENIE_MCP_URL", "http://127.0.0.1:8000/mcp")
@@ -707,6 +752,9 @@ def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
                             async with open_mcp(url, token) as mcp:
                                 if action:
                                     async for chunk in turn.explicit_action(mcp, action):
+                                        yield chunk
+                                elif discovery is not None:
+                                    async for chunk in turn.filtered_discovery(mcp, discovery):
                                         yield chunk
                                 else:
                                     async with model_slots:

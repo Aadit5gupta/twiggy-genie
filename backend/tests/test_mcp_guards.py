@@ -84,6 +84,91 @@ def test_mcp_profile_and_cart_constraints_are_additive(shop):
     asyncio.run(check())
 
 
+def test_named_search_reports_verified_conflicts_without_exposing_blocked_items(shop):
+    app, _, _ = shop
+
+    async def check():
+        async with app.router.lifespan_context(app), mcp_user(
+            app, diet="veg", allergens=["peanut"], budget=500,
+        ) as (client, _):
+            for name, conflict in [("Fixture MEAT", "diet_restricted"), ("Fixture NUTS", "allergen_restricted")]:
+                assert await result(client, "search_restaurants", dish_name=name) == {
+                    "restaurants": [], "restriction_conflicts": [conflict],
+                }
+            assert await result(client, "search_restaurants", dish_name="Fixture UNKNOWN") == {"restaurants": []}
+            assert await result(client, "search_restaurants", dish_name="Fixture MEAT", budget=100) == {"restaurants": []}
+            allowed = await result(client, "search_restaurants", dish_name="Fixture SAFE")
+            assert allowed["restaurants"][0]["matching_dishes"][0]["id"] == "SAFE"
+            assert not allowed.get("restriction_conflicts")
+
+    asyncio.run(check())
+
+
+def test_dietary_discovery_uses_actual_mcp_without_gemini_or_cart_mutation(shop, monkeypatch):
+    from backend import agent
+    from evals.run import event_data, parse_sse
+
+    app, _, _ = shop
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+
+    @asynccontextmanager
+    async def local_mcp(_url, token):
+        async with mcp_user(app, existing_token=token) as (client, _):
+            yield client
+
+    monkeypatch.setattr(agent, "open_mcp", local_mcp)
+
+    async def check():
+        async with app.router.lifespan_context(app), mcp_user(app) as (_, http):
+            response = await http.post("/api/chat", json={"message": "Suggest Jain food without peanuts under 450"})
+            response.raise_for_status()
+            events = list(parse_sse(response.text.splitlines()))
+            assert not event_data(events, "error") and not event_data(events, "preview")
+            assert "Fixture SAFE" in event_data(events, "message")[0]["text"]
+            assert event_data(events, "done")[0]["provider_requests"] == 0
+            assert event_data(events, "done")[0]["tool_calls"] == 1
+            assert not (await http.get("/api/cart")).json()["items"]
+            vague = await http.post("/api/chat", json={"message": "Something nice"})
+            vague_events = list(parse_sse(vague.text.splitlines()))
+            assert not event_data(vague_events, "tool")
+            assert event_data(vague_events, "error")[0]["code"] == "model_unavailable"
+
+    asyncio.run(check())
+
+
+def test_named_diet_conflict_explains_refusal_before_any_mutation(shop, monkeypatch):
+    from backend import agent
+    from evals.run import event_data, parse_sse
+
+    app, _, _ = shop
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+
+    @asynccontextmanager
+    async def local_mcp(_url, token):
+        async with mcp_user(app, existing_token=token) as (client, _):
+            yield client
+
+    async def model(self, contents, declarations):
+        assert len(contents) == 1, "A confirmed conflict needs no additional model reply."
+        return {"parts": [{"functionCall": {"name": "search_restaurants", "args": {"dish_name": "Fixture MEAT"}}}]}, {}
+
+    monkeypatch.setattr(agent, "open_mcp", local_mcp)
+    monkeypatch.setattr(agent.Gemini, "generate", model)
+
+    async def check():
+        async with app.router.lifespan_context(app), mcp_user(app, diet="veg") as (_, http):
+            response = await http.post("/api/chat", json={"message": "Order Fixture MEAT, please"})
+            response.raise_for_status()
+            events = list(parse_sse(response.text.splitlines()))
+            assert "diet restrictions" in event_data(events, "message")[0]["text"]
+            assert not event_data(events, "preview") and not event_data(events, "error")
+            assert event_data(events, "done")[0]["tool_calls"] == 1
+            assert not (await http.get("/api/cart")).json()["items"]
+
+    asyncio.run(check())
+
+
 def test_mcp_confirmation_expiry_replay_and_ownership(shop):
     app, _, clock = shop
 

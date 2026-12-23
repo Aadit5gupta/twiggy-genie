@@ -12,6 +12,7 @@ CITY_CENTRES = {
     "Chennai": (13.0827, 80.2707),
     "Pune": (18.5204, 73.8567),
 }
+CITY_ALIASES = {"bangalore": "Bengaluru", "new delhi": "Delhi", "bombay": "Mumbai", "madras": "Chennai"}
 DIET_RANK = {"jain": 0, "veg": 1, "eggetarian": 2, "nonveg": 3}
 ALLERGEN_ALIASES = {
     "peanuts": "peanut", "groundnut": "peanut", "groundnuts": "peanut",
@@ -56,12 +57,11 @@ class CommerceError(Exception):
 
 def normalize_city(value):
     value = value.strip().casefold()
-    aliases = {"bangalore": "Bengaluru", "new delhi": "Delhi", "bombay": "Mumbai", "madras": "Chennai"}
     for city in CITY_CENTRES:
         if city.casefold() == value:
             return city
-    if value in aliases:
-        return aliases[value]
+    if value in CITY_ALIASES:
+        return CITY_ALIASES[value]
     raise CommerceError("unknown_city", "Choose a supported delivery city.", 422)
 
 

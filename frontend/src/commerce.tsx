@@ -8,6 +8,9 @@ import { Dialog, Empty, Notice } from './ui'
 
 export type CartChange = { type: 'add' | 'set' | 'remove'; dishId: string; quantity?: number }
 
+type MealWeather = { city: string; condition: 'rain' | 'hot' | 'cool' | 'mild'; degrees_c: number }
+const weatherLabels = { rain: 'Rain forecast', hot: 'Hot forecast', cool: 'Cool forecast', mild: 'Mild forecast' }
+
 export function CartPanel({ cart, profile, busy, error, onChange, onReview, close }: {
   cart: Cart | null
   profile: Profile | null
@@ -100,6 +103,7 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
   const [search, setSearch] = useState('')
   const [byMeal, setByMeal] = useState(false)
   const [mealPeriod, setMealPeriod] = useState<string>()
+  const [weather, setWeather] = useState<MealWeather>()
   const [restaurants, setRestaurants] = useState<Restaurant[]>([])
   const [menu, setMenu] = useState<{ restaurant: Restaurant; dishes: Dish[] } | null>(null)
   const [busy, setBusy] = useState(true)
@@ -110,9 +114,13 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
     setError('')
     setBusy(true)
     const query = new URLSearchParams({ limit: '20', ...(search ? { dish_name: search } : {}) })
-    const path = byMeal ? '/restaurants/recommend-now' : `/restaurants?${query}`
-    api<{ restaurants: Restaurant[]; meal_period?: string }>(path, token, 'GET', undefined, controller.signal)
-      .then(({ restaurants, meal_period }) => { setRestaurants(restaurants); setMealPeriod(meal_period) })
+    const path = byMeal ? '/restaurants/recommend-now?weather=true' : `/restaurants?${query}`
+    api<{ restaurants: Restaurant[]; meal_period?: string; weather?: MealWeather }>(path, token, 'GET', undefined, controller.signal)
+      .then(({ restaurants, meal_period, weather }) => {
+        setRestaurants(restaurants)
+        setMealPeriod(meal_period)
+        setWeather(weather)
+      })
       .catch((failure) => { if (!controller.signal.aborted) { setError(errorMessage(failure)); onError(failure) } })
       .finally(() => { if (!controller.signal.aborted) setBusy(false) })
     return () => controller.abort()
@@ -168,6 +176,11 @@ export function RestaurantExplore({ token, onChange, disabled, onError }: {
       ) : busy ? <p role="status" className="loading-line">Loading restaurants…</p> : byMeal ? (
         <section className="menu-view">
           {mealPeriod && <h2>{mealPeriod.charAt(0).toUpperCase() + mealPeriod.slice(1)} picks</h2>}
+          {weather && <p className="caption">
+            {weather.city} · {weatherLabels[weather.condition]} · {weather.degrees_c}°C{' · '}
+            <a href="https://api.met.no/" target="_blank" rel="noreferrer">Forecast from MET Norway</a>{' · '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+          </p>}
           <div className="dish-grid">
             {restaurants.flatMap((restaurant) => (restaurant.matching_dishes ?? []).slice(0, 2).map((dish) => (
               <DishCard key={dish.id} dish={dish} restaurant={restaurant.name}

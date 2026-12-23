@@ -12,11 +12,12 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from .database import carts, confirmations, dishes, items, order_events, order_items, orders, preference_settings, restaurants, tokens, users
-from .models import Constraints, Profile, Restaurant, Search
+from .models import Constraints, Profile, Restaurant, Search, WeatherHint
 from .policy import (
     CommerceError, dish_violation, effective_budget, estimate_minutes, merged_constraints,
-    meal_period, normalize_allergens, normalize_city, relevance, suits_meal,
+    meal_period, normalize_allergens, normalize_city, relevance, suits_meal, words,
 )
+from .weather import WEATHER_TERMS
 
 logger = logging.getLogger("twiggy.commerce")
 PASSWORDS = PasswordHasher(time_cost=3, memory_cost=32768, parallelism=2)
@@ -143,7 +144,7 @@ class Commerce:
             raise CommerceError("restaurant_not_found", "That restaurant ID does not exist.", 404)
         return restaurant
 
-    def _matches(self, records, restaurant, profile, filters, constraints, available_budget):
+    def _matches(self, records, restaurant, profile, filters, constraints, available_budget, conflicts):
         matches = []
         for record in records:
             match = dict(record)
@@ -155,7 +156,9 @@ class Commerce:
                           relevance(filters.query, restaurant["cuisine"])) if filters.query else 0
             if filters.query and not general:
                 continue
-            if dish_violation(match, profile, constraints):
+            violation = dish_violation(match, profile, constraints)
+            reportable = violation and violation[0] in {"diet_restricted", "allergen_restricted", "allergen_unverified"}
+            if violation and (conflicts is None or not reportable):
                 continue
             price = match["price"]
             if filters.max_price is not None and price > filters.max_price:
@@ -164,6 +167,9 @@ class Commerce:
                 continue
             match = self._dish(match, restaurant, profile)
             if constraints["max_eta_minutes"] is not None and match["eta_minutes"] > constraints["max_eta_minutes"]:
+                continue
+            if violation:
+                conflicts.add(violation[0])
                 continue
             score = (0.45 * (relevance(filters.dish_name, match["name"]) if filters.dish_name else general)
                      + 0.20 * match["rating"] / 5 + 0.15 * restaurant["rating"] / 5
@@ -201,9 +207,10 @@ class Commerce:
             for row in rows:
                 records_by_restaurant[row["restaurant_id"]].append(row)
             candidates = []
+            conflicts = set() if filters.dish_name else None
             for restaurant_id, restaurant in eligible.items():
                 matches = self._matches(
-                    records_by_restaurant[restaurant_id], restaurant, profile, filters, constraints, available_budget,
+                    records_by_restaurant[restaurant_id], restaurant, profile, filters, constraints, available_budget, conflicts,
                 )
                 if matches:
                     result = self._public_restaurant(restaurant)
@@ -211,11 +218,21 @@ class Commerce:
                     preference_bonus = 0.02 if restaurant["cuisine"] in preferences["cuisines"] else 0
                     candidates.append((matches[0][0] + preference_bonus, result))
             candidates.sort(key=lambda candidate: (-candidate[0], candidate[1]["id"]))
+            if conflicts and not candidates:
+                return {"restaurants": [], "restriction_conflicts": sorted(conflicts)}
             return {"restaurants": [restaurant for _, restaurant in candidates[:filters.limit]]}
 
-    def recommend_now(self, uid):
+    def recommend_now(self, uid, forecast: WeatherHint | None = None):
         period = meal_period(self.clock())
-        return {"meal_period": period, **self.search(uid, Search(meal_period=period, limit=4))}
+        terms = WEATHER_TERMS.get(forecast.condition, set()) if forecast else set()
+        matches = self.search(uid, Search(meal_period=period, limit=12 if terms else 4))["restaurants"]
+        result = {"meal_period": period, "restaurants": matches[:4]}
+        if forecast and matches and matches[0]["city"] == forecast.city:
+            for restaurant in matches:
+                restaurant["matching_dishes"].sort(key=lambda dish: not terms.intersection(words(dish["name"])))
+            matches.sort(key=lambda restaurant: not terms.intersection(words(restaurant["matching_dishes"][0]["name"])))
+            result.update(restaurants=matches[:4], weather=forecast)
+        return result
 
     def menu(self, uid, rid):
         with self.db.transaction() as connection:
