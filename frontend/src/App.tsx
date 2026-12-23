@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight, ChevronDown, LogIn, LogOut, MapPin, Menu, MessageCircle, Plus, Receipt,
-  Settings2, ShoppingBag, Sparkles, Store, X,
+  Settings2, ShoppingBag, Store, X,
 } from 'lucide-react'
 import { AccountDialog, ProfileForm } from './account'
 import { api, ApiError, errorMessage, streamChat, type Cart, type ChatAction, type Profile } from './api'
@@ -130,6 +130,34 @@ export default function App() {
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [])
+
+  useEffect(() => {
+    const drawer = navOpen ? document.querySelector('.sidebar')
+      : cartOpen && window.matchMedia('(max-width: 900px)').matches ? document.querySelector('.cart-panel') : null
+    if (!drawer) return
+    const previous = document.activeElement
+    const controls = () => Array.from(drawer.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], input:not(:disabled), summary, [tabindex="0"]',
+    )).filter((element) => element.getClientRects().length > 0)
+    controls()[0]?.focus()
+    function keepFocus(event: KeyboardEvent) {
+      if (event.key !== 'Tab') return
+      const items = controls()
+      const first = items[0]
+      const last = items.at(-1)
+      if (!first || !last) return
+      if (!drawer?.contains(document.activeElement) || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        event.preventDefault()
+        const next = event.shiftKey ? last : first
+        next.focus()
+      }
+    }
+    document.addEventListener('keydown', keepFocus)
+    return () => {
+      document.removeEventListener('keydown', keepFocus)
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
+    }
+  }, [navOpen, cartOpen])
 
   function authenticate(nextToken: string, signup: boolean, demoSession = false) {
     setToken(nextToken)
@@ -288,7 +316,7 @@ export default function App() {
     }
   }
 
-  async function changeCart({ type, dishId, quantity }: CartChange) {
+  async function changeCart({ type, dishId, quantity, constraints }: CartChange) {
     if (!token || chatRequest.current || cartRequest.current) return
     const controller = new AbortController()
     cartRequest.current = controller
@@ -298,7 +326,7 @@ export default function App() {
     const item = `${resource}/${encodeURIComponent(dishId)}`
     try {
       let response: Cart
-      if (type === 'add') response = await api<Cart>(resource, token, 'POST', { dish_id: dishId, quantity }, controller.signal)
+      if (type === 'add') response = await api<Cart>(resource, token, 'POST', { dish_id: dishId, quantity, constraints }, controller.signal)
       else if (type === 'set') response = await api<Cart>(item, token, 'PATCH', { quantity }, controller.signal)
       else response = await api<Cart>(item, token, 'DELETE', undefined, controller.signal)
       if (!controller.signal.aborted) {
@@ -350,49 +378,60 @@ export default function App() {
     setPage('orders')
   }
 
+  const navItems = [
+    { page: 'chat', icon: MessageCircle, label: 'Chat' },
+    { page: 'explore', icon: Store, label: 'Explore menus' },
+    { page: 'orders', icon: Receipt, label: 'Order history' },
+  ] as const
+
   return (
     <div className={`app-shell ${navOpen ? 'nav-open' : ''} ${cartOpen ? 'cart-open' : ''}`}>
       {(navOpen || cartOpen) && <button className="drawer-backdrop" aria-label="Close drawer" onClick={() => { setNavOpen(false); setCartOpen(false) }} />}
-      <aside className="sidebar" aria-label="Workspace">
+      <aside className="sidebar" aria-label="Workspace" id="workspace-menu">
         <div className="sidebar-brand"><Brand /><button className="icon-button mobile-close" aria-label="Close menu" onClick={() => setNavOpen(false)}><X size={21} /></button></div>
         <button className="button button-new full" onClick={startConversation} disabled={interactionBusy}><Plus size={18} /> New conversation</button>
         <nav className="workspace-nav" aria-label="Main navigation">
-          <button className={page === 'chat' ? 'selected' : ''} onClick={() => navigate('chat')}><MessageCircle size={19} /> Chat</button>
-          <button className={page === 'explore' ? 'selected' : ''} onClick={() => navigate('explore')}><Store size={19} /> Explore menus</button>
-          <button className={page === 'orders' ? 'selected' : ''} onClick={() => navigate('orders')}><Receipt size={19} /> Order history</button>
-          <button className={page === 'profile' ? 'selected' : ''} onClick={() => navigate('profile')}><Settings2 size={19} /> Preferences</button>
+          {navItems.map(({ page: target, icon: Icon, label }) => (
+            <button key={target} aria-current={page === target ? 'page' : undefined} onClick={() => navigate(target)}><Icon size={19} /> {label}</button>
+          ))}
+          <button aria-current={page === 'profile' ? 'page' : undefined} onClick={() => navigate('profile')}><Settings2 size={19} /> Preferences</button>
         </nav>
-        <div className="conversation-list">
+        {conversations.some(({ turns }) => turns.length) && <div className="conversation-list">
           <h2>Conversations</h2>
-          {conversations.some((entry) => entry.turns.length) ? conversations.filter((entry) => entry.turns.length).map((entry) => (
+          {conversations.filter((entry) => entry.turns.length).map((entry) => (
             <button key={entry.id} className={page === 'chat' && conversation.id === entry.id ? 'active' : ''} disabled={interactionBusy} onClick={() => selectConversation(entry.id)} title={entry.title}>
               <MessageCircle size={15} /><span>{entry.title}</span>
             </button>
-          )) : <p>No conversations yet</p>}
-        </div>
-        <div className="sidebar-footer">
-          {token ? <button className="button account-link full" onClick={() => { void signOut() }} disabled={signingOut || interactionBusy}><LogOut size={18} /> {signingOut ? 'Signing out…' : 'Sign out'}</button>
-            : <button className="button account-link full" onClick={() => setSignInOpen(true)}><LogIn size={18} /> Sign in <ArrowUpRight size={16} /></button>}
-        </div>
+          ))}
+        </div>}
       </aside>
-      <main className="workspace">
-        <header className="topbar">
-          <div className="topbar-title">
-            <button className="icon-button menu-toggle" onClick={() => { setNavOpen(!navOpen); setCartOpen(false) }} aria-label="Open menu" aria-expanded={navOpen}><Menu size={22} /></button>
-            <span className="active-app"><Sparkles size={17} /> Genie</span>
-            <span className="compact-brand"><Brand compact /></span>
-          </div>
-          <div className="topbar-actions">
-            {token ? <button className="city-button" onClick={() => navigate('profile')}><MapPin size={17} /><span>{profile?.city ?? 'Delivery city'}</span><ChevronDown size={14} /></button>
-              : <button className="button button-secondary demo-button" onClick={() => { void startDemo() }} disabled={demoBusy}>{demoBusy ? 'Opening demo…' : 'Try demo'}<ArrowUpRight size={15} /></button>}
+      <header className="topbar">
+        <div className="topbar-title">
+          <button className="icon-button menu-toggle" onClick={() => { setNavOpen(!navOpen); setCartOpen(false) }} aria-label="Open menu" aria-expanded={navOpen} aria-controls="workspace-menu"><Menu size={21} /></button>
+          <Brand compact />
+        </div>
+        <nav className="top-navigation" aria-label="Quick navigation">
+          {navItems.map(({ page: target, label }) => (
+            <button key={target} aria-current={page === target ? 'page' : undefined} onClick={() => navigate(target)}>{label}</button>
+          ))}
+        </nav>
+        <div className="topbar-actions">
+          {token ? <>
+            <button className="city-button" onClick={() => navigate('profile')}><MapPin size={17} /><span>{profile?.city ?? 'Delivery city'}</span><ChevronDown size={14} /></button>
+            <button className="icon-button" title="Sign out" aria-label="Sign out" onClick={() => { void signOut() }} disabled={signingOut || interactionBusy}><LogOut size={18} /></button>
+          </> : <>
+            <button className="button sign-in-button" onClick={() => setSignInOpen(true)}><LogIn size={16} /><span>Sign in</span></button>
+            <button className="button button-primary demo-button" onClick={() => { void startDemo() }} disabled={demoBusy}>{demoBusy ? 'Opening…' : 'Try demo'}<ArrowUpRight size={15} /></button>
+          </>}
             <button className="icon-button cart-toggle" aria-label={`Open cart, ${cartQuantity} items`} aria-expanded={cartOpen} onClick={() => { setCartOpen(!cartOpen); setNavOpen(false) }}>
               <ShoppingBag size={21} />{cartQuantity > 0 && <span>{cartQuantity}</span>}
             </button>
-          </div>
-        </header>
+        </div>
+      </header>
+      <main className="workspace">
         {accountError && <div className="workspace-notice"><Notice>{accountError}</Notice></div>}
         {page === 'chat' && <Chat key={conversation.id} conversation={conversation} busy={interactionBusy} draft={draft} setDraft={setDraft} send={(message, action, previewRef) => { void send(message, action, previewRef) }}
-          add={(dishId) => { void changeCart({ type: 'add', dishId, quantity: 1 }) }} openOrder={showOrder} signedIn={Boolean(token)} />}
+          add={(dishId, constraints) => { void changeCart({ type: 'add', dishId, quantity: 1, constraints }) }} openOrder={showOrder} signedIn={Boolean(token)} />}
         {page === 'profile' && (accountLoading ? <p className="loading-line content-page" role="status">Loading preferences…</p> : <ProfileForm profile={profile ?? undefined} onboarding={onboarding} token={token} onSave={saved} onError={handleAuthError} />)}
         {page === 'explore' && <RestaurantExplore token={token} onChange={(change) => { void changeCart(change) }} disabled={interactionBusy} onError={handleAuthError} />}
         {page === 'orders' && <OrdersPage token={token} orderId={orderId} showOrder={showOrder} onError={handleAuthError} />}

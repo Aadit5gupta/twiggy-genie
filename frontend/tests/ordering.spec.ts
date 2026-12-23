@@ -175,3 +175,51 @@ test('reading a reply aloud passes its visible text to the speech service and ca
   await expect(page.getByRole('button', { name: 'Read response aloud' })).toBeVisible()
   await expect(page.locator('html')).not.toHaveAttribute('data-spoken-text', reply)
 })
+
+test('chat recommendations retain search restrictions and MCP details stay expandable', async ({ page }) => {
+  const dish = { id: 'D0001', name: 'Mysore Masala Dosa', price: 343, veg_type: 'veg', jain_friendly: false, allergens: [], spice_level: 4 }
+  const input = { diet: 'veg', budget: 380, allergens: ['dairy'] }
+  const tool = { name: 'search_restaurants', status: 'completed', duration_ms: 22, input,
+    output: { restaurants: [{ name: 'Chaat Hub 1', matching_dishes: [dish] }], confirmation_id: 'redact-me' } }
+  const reply = 'Try the Mysore Masala Dosa for ₹343. ' + 'a'.repeat(300)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.route('**/api/chat', (route) => route.fulfill({
+    contentType: 'text/event-stream',
+    body: `event: tool\ndata: ${JSON.stringify(tool)}\n\nevent: message\ndata: ${JSON.stringify({ text: reply })}\n\nevent: done\ndata: {}\n\n`,
+  }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try demo', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Message Genie' }).fill('Find a vegetarian meal without dairy under ₹380.')
+  await page.getByRole('button', { name: 'Send message' }).click()
+  await page.locator('.tool-activity > summary').click()
+  await page.locator('.trace-entry > summary').click()
+  await expect(page.locator('.trace-entry pre')).toContainText('380')
+  await expect(page.locator('.trace-entry pre')).not.toContainText('redact-me')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  const request = page.waitForRequest((candidate) => candidate.url().endsWith('/api/cart/items') && candidate.method() === 'POST')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  expect((await request).postDataJSON().constraints).toEqual(input)
+  await expect(page.getByRole('button', { name: 'Open cart, 1 items' })).toBeVisible()
+})
+
+test('microphone permission denial preserves an editable draft', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: class {
+      onerror?: (event: { error: string }) => void
+      onend?: () => void
+      start() {
+        window.setTimeout(() => { this.onerror?.({ error: 'not-allowed' }); this.onend?.() }, 10)
+      }
+      stop() {}
+      abort() {}
+    } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try demo', exact: true }).click()
+  const draft = page.getByRole('textbox', { name: 'Message Genie' })
+  await draft.fill('Show me a Jain lunch.')
+  await page.getByRole('button', { name: 'Dictate message' }).click()
+  await expect(page.getByText(/Microphone permission is unavailable/)).toBeVisible()
+  await expect(draft).toHaveValue('Show me a Jain lunch.')
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeEnabled()
+})

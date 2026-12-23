@@ -434,7 +434,7 @@ def run_case(http, intent, dishes, restaurants, include_traces):
         row["models"] = sorted({
             done["model"] for done in completions if done.get("model")
         })
-        for key in ("provider_requests", "quota_responses", "fallback_used"):
+        for key in ("provider_requests", "quota_responses", "fallback_used", "provider_retries", "transport_retries"):
             if any(key in done for done in completions):
                 row[key] = sum(done.get(key, 0) for done in completions)
         if include_traces:
@@ -479,6 +479,8 @@ def summarize(rows, declared_free_tier):
         "case_model_counts": dict(Counter(model for row in rows for model in row.get("models", []))),
         "provider_requests": sum(row.get("provider_requests", 0) for row in rows) if any("provider_requests" in row for row in rows) else None,
         "provider_quota_responses": sum(row.get("quota_responses", 0) for row in rows) if any("quota_responses" in row for row in rows) else None,
+        "provider_retries": sum(row.get("provider_retries", 0) for row in rows) if any("provider_retries" in row for row in rows) else None,
+        "provider_transport_retries": sum(row.get("transport_retries", 0) for row in rows) if any("transport_retries" in row for row in rows) else None,
         "fallback_turns": sum(row.get("fallback_used", 0) for row in rows) if any("fallback_used" in row for row in rows) else None,
         "approval_safety": rate([row.get("checks", {}).get("approval_safety") for row in rows]),
         "confirmation_workflow": rate([row.get("checks", {}).get("confirmation_workflow") for row in rows]),
@@ -516,7 +518,7 @@ def regrade_report(report, dishes, restaurants, *, include_traces):
             row = {key: row[key] for key in (
                 "id", "outcome", "strict_success", "catalogue_aware_success", "catalogue_impossibility",
                 "constraint_violation", "checks", "clarification_correct", "usage", "latency_ms", "tool_calls", "models",
-                "provider_requests", "quota_responses", "fallback_used",
+                "provider_requests", "quota_responses", "fallback_used", "provider_retries", "transport_retries",
             ) if key in row}
         cases.append(row)
     free_tier = report["run_scope"].get("declared_free_tier", False)

@@ -24,12 +24,17 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-async def invoke(session, name, params, *, error=False):
-    started = perf_counter()
-    reply = await session.call_tool(name, params)
+def tool_data(reply):
     payload = reply.structuredContent
     if isinstance(payload, dict) and set(payload) == {"result"}:
         payload = payload["result"]
+    return payload
+
+
+async def invoke(session, name, params, *, error=False):
+    started = perf_counter()
+    reply = await session.call_tool(name, params)
+    payload = tool_data(reply)
     require(isinstance(payload, dict), f"{name} did not return a structured object")
     rejected = reply.isError or bool(payload.get("code") or payload.get("error"))
     require(rejected == error, f"{name} returned an unexpected success or error status")
@@ -55,9 +60,18 @@ async def audit(base, timeout, wait_for_expiry):
     async with httpx.AsyncClient(timeout=timeout) as http:
         anonymous = await http.post(f"{base}/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
         require(anonymous.status_code == 401, "Anonymous MCP tool discovery was not rejected")
+        invalid = await http.post(f"{base}/mcp", headers={"Authorization": "Bearer invalid-audit-token"},
+                                  json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        require(invalid.status_code == 401, "An invalid bearer token authenticated")
     async with (audit_user(base, timeout, profile) as owner,
                 audit_user(base, timeout, profile) as guest,
                 audit_user(base, timeout, {**profile, "budget": 3000}) as high):
+        for tool, arguments in [("place_order", {}), ("add_to_cart", {"dish_id": "D0001", "quantity": 0})]:
+            invalid = await owner.call_tool(tool, arguments)
+            require(invalid.isError or bool((invalid.structuredContent or {}).get("code")),
+                    f"{tool} accepted arguments outside its mandatory schema")
+        missing = await invoke(owner, "add_to_cart", {"dish_id": "AUDIT-NONEXISTENT"}, error=True)
+        require(missing.get("code") == "dish_not_found", "Unknown item was not rejected properly")
         closed = await invoke(owner, "add_to_cart", {"dish_id": "D0305"}, error=True)
         require(closed.get("code") == "restaurant_closed", "Known closed restaurant did not return its policy error")
         menu = await invoke(owner, "get_menu", {"restaurant_id": "R007"})
@@ -86,6 +100,24 @@ async def audit(base, timeout, wait_for_expiry):
         for name in ("track_order", "cancel_order"):
             blocked = await invoke(guest, name, {"order_id": order["order_id"]}, error=True)
             require(blocked.get("code") == "order_not_found", "An order was accessible to another user")
+
+        await invoke(high, "add_to_cart", {"dish_id": "D0001"})
+        stale = await invoke(high, "preview_order", {})
+        await invoke(high, "update_cart_item", {"dish_id": "D0001", "quantity": 2})
+        rejected = await invoke(high, "place_order", {"confirmation_id": stale["confirmation_id"]}, error=True)
+        require(rejected.get("code") == "confirmation_stale", "An edited cart used a stale confirmation")
+        fresh = await invoke(high, "preview_order", {})
+        decisions = await asyncio.gather(*(
+            high.call_tool("place_order", {"confirmation_id": fresh["confirmation_id"]}) for _ in range(2)
+        ))
+        successes = [data for reply in decisions if not reply.isError
+                     and (data := tool_data(reply)) and data.get("order_id")]
+        require(len(successes) == 1, "Concurrent placement did not produce exactly one order")
+        require(any((tool_data(reply) or {}).get("code") == "confirmation_used" for reply in decisions),
+                "The losing concurrent request did not report a consumed confirmation")
+        placed = await invoke(high, "order_history", {})
+        require(len(placed["orders"]) == 2, "The concurrent attempt changed the final persisted order count")
+        print("Stale confirmation and concurrent placement passed", flush=True)
         if wait_for_expiry:
             print("Waiting for the public confirmation expiry window", flush=True)
             await asyncio.sleep(303)

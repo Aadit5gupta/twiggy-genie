@@ -36,6 +36,8 @@ TURN_TIMEOUT = 95
 WRITES = {"add_to_cart", "update_cart_item", "remove_from_cart", "clear_cart", "replace_cart_item"}
 CACHEABLE_READS = {"get_profile", "search_restaurants", "get_menu"}
 QUOTA_COOLDOWN_SECONDS = 60
+GEMINI_FIRST_READ_SECONDS = 13
+GEMINI_RETRY_READ_SECONDS = 16
 MODEL_TOOLS = WRITES | {
     "get_profile", "search_restaurants", "get_menu", "view_cart",
     "preview_order", "track_order", "order_history",
@@ -157,6 +159,8 @@ class Gemini:
         self.quota_until = quota_until if quota_until is not None else {}
         self.requests = 0
         self.quota_responses = 0
+        self.retries = 0
+        self.transport_retries = 0
         primary_ready = self.quota_until.get(self.model, 0)
         if (self.fallback_model and primary_ready > monotonic()
                 and self.quota_until.get(self.fallback_model, 0) < primary_ready):
@@ -194,11 +198,18 @@ class Gemini:
             }
             for attempt in range(3):
                 self.requests += 1
+                read_seconds = GEMINI_RETRY_READ_SECONDS if attempt else GEMINI_FIRST_READ_SECONDS
                 try:
-                    response = await self.client.post(url, headers={"x-goog-api-key": self.key}, json=request)
-                except (httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError):
+                    response = await self.client.post(
+                        url, headers={"x-goog-api-key": self.key}, json=request,
+                        timeout=httpx.Timeout(8, connect=4, read=read_seconds),
+                    )
+                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError) as exc:
                     if attempt:
                         raise
+                    self.retries += 1
+                    self.transport_retries += 1
+                    LOGGER.info("gemini_transport_retry model=%s type=%s", self.model, type(exc).__name__)
                     await asyncio.sleep(0.7)
                     continue
                 if response.status_code == 429:
@@ -206,6 +217,7 @@ class Gemini:
                 delay = gemini_retry_delay(response, attempt)
                 if delay is None:
                     break
+                self.retries += 1
                 LOGGER.info("gemini_retry status=%s attempt=%s", response.status_code, attempt + 1)
                 await asyncio.sleep(delay)
             response.raise_for_status()
@@ -801,6 +813,8 @@ def install_agent(app: FastAPI, authenticate: Callable[[str], str]) -> None:
                     "fallback_used": bool(turn.model_name and turn.provider and turn.model_name != turn.provider.primary),
                     "provider_requests": turn.provider.requests if turn.provider else 0,
                     "quota_responses": turn.provider.quota_responses if turn.provider else 0,
+                    "provider_retries": turn.provider.retries if turn.provider else 0,
+                    "transport_retries": turn.provider.transport_retries if turn.provider else 0,
                     "usage": turn.usage or None,
                 })
             finally:

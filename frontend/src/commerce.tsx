@@ -6,7 +6,8 @@ import {
 import { api, dietLabels, errorMessage, money, statusLabels, streamOrder, type Cart, type Dish, type Order, type OrderStatus, type Profile, type Restaurant } from './api'
 import { Dialog, Empty, Notice } from './ui'
 
-export type CartChange = { type: 'add' | 'set' | 'remove'; dishId: string; quantity?: number }
+export type BasketConstraints = Partial<NonNullable<Cart['constraints']>>
+export type CartChange = { type: 'add' | 'set' | 'remove'; dishId: string; quantity?: number; constraints?: BasketConstraints }
 
 type MealWeather = { city: string; condition: 'rain' | 'hot' | 'cool' | 'mild'; degrees_c: number }
 const weatherLabels = { rain: 'Rain forecast', hot: 'Hot forecast', cool: 'Cool forecast', mild: 'Mild forecast' }

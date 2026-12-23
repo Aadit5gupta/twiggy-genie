@@ -11,6 +11,34 @@ class UnusedClient:
         raise AssertionError(f"No MCP call expected for {name}")
 
 
+def test_gemini_records_one_transport_retry_with_bounded_read_time(monkeypatch):
+    import httpx
+    from backend.agent import Gemini
+
+    calls = []
+
+    def provider(request):
+        calls.append(request.extensions["timeout"]["read"])
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("fixture", request=request)
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Done"}]}}]})
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as http:
+            model = Gemini(http, "test-only", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+            await model.generate([], [])
+            assert model.model == "gemini-3.5-flash-lite"
+            assert model.requests == 2
+            assert model.retries == model.transport_retries == 1
+
+    async def no_delay(_):
+        pass
+
+    monkeypatch.setattr("backend.agent.asyncio.sleep", no_delay)
+    asyncio.run(check())
+    assert calls == [13, 16]
+
+
 @pytest.mark.parametrize(("message", "expected"), [
     ("Suggest a vegetarian meal in Chennai without dairy under ₹300",
      {"diet": "veg", "city": "Chennai", "allergens": ["dairy"], "budget": 300}),

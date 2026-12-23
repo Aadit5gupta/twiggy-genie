@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  ArrowRight, ArrowUp, ArrowUpRight, Banknote, Check, Clock3, Flame, Leaf, Loader2,
+  ArrowRight, ArrowUp, Banknote, Check, ChevronDown, Clock3, Flame, Leaf, Loader2,
   ShieldCheck, Sparkles, Utensils, Zap,
 } from 'lucide-react'
 import { money, type ChatAction, type ChatState, type Dish, type Order, type Preview, type ToolEvent } from './api'
-import { DishCard } from './commerce'
+import { DishCard, type BasketConstraints } from './commerce'
 import { Notice } from './ui'
 import { ReadReply, VoiceInput } from './voice'
+import dinner from './dinner-banner.jpg'
 
 export type Turn = {
   id: string
@@ -26,9 +27,9 @@ export type Conversation = {
 }
 
 const suggestions = [
-  { icon: Leaf, style: 'green', title: 'Vegetarian picks', prompt: 'Find me a vegetarian dinner under ₹300.' },
-  { icon: Clock3, style: 'amber', title: 'Ready in 30 min', prompt: 'What can I get delivered in 30 minutes?' },
-  { icon: Flame, style: 'pink', title: 'Something spicy', prompt: 'Find something spicy that fits my preferences.' },
+  { icon: Leaf, title: 'Vegetarian picks', prompt: 'Find me a vegetarian dinner under ₹300.' },
+  { icon: Clock3, title: 'Ready in 30 min', prompt: 'What can I get delivered in 30 minutes?' },
+  { icon: Flame, title: 'Something spicy', prompt: 'Find something spicy that fits my preferences.' },
 ]
 
 const toolLabels: Record<string, string> = {
@@ -53,7 +54,7 @@ export function Chat({ conversation, draft, busy, setDraft, send, add, openOrder
   busy: boolean
   setDraft: (draft: string) => void
   send: (message: string, action?: ChatAction, previewRef?: string) => void
-  add: (dishId: string) => void
+  add: (dishId: string, constraints?: BasketConstraints) => void
   openOrder: (orderId: string) => void
   signedIn: boolean
 }) {
@@ -78,20 +79,19 @@ export function Chat({ conversation, draft, busy, setDraft, send, add, openOrder
           <section className="welcome">
             <div className="welcome-hero">
               <div className="welcome-copy">
-                <span className="hero-mark" aria-hidden><Sparkles size={19} /></span>
                 <h1>What are you<br />craving today?</h1>
-                <p>Find a meal that fits your taste, time and budget.</p>
+                <p>Tell Genie what sounds good and what to leave out. Discover meals that fit your taste, time and budget.</p>
               </div>
+              <img className="welcome-photo" src={dinner} alt="" />
             </div>
             <div className="suggestions">
               <h2>Try asking Genie</h2>
               <div className="suggestion-grid">
-                {suggestions.map(({ icon: Icon, style, title, prompt }) => (
+                {suggestions.map(({ icon: Icon, title, prompt }) => (
                   <button className="suggestion" key={title} onClick={() => { setDraft(prompt); composer.current?.focus() }}>
-                    <span className={`suggestion-icon ${style}`}><Icon size={19} /></span>
-                    <strong>{title}</strong>
-                    <span className="suggestion-prompt">{prompt}</span>
-                    <ArrowUpRight className="suggestion-arrow" size={17} />
+                    <span className="suggestion-icon"><Icon size={18} /></span>
+                    <span className="suggestion-text"><strong>{title}</strong><span className="suggestion-prompt">{prompt}</span></span>
+                    <ArrowRight className="suggestion-arrow" size={16} />
                   </button>
                 ))}
               </div>
@@ -116,7 +116,7 @@ export function Chat({ conversation, draft, busy, setDraft, send, add, openOrder
                 if (!busy && draft.trim()) { setVoiceStatus(''); send(draft.trim()) }
               }
             }}
-            aria-label="Message Genie" placeholder="Ask Genie what’s good to eat…" maxLength={2400} />
+            aria-label="Message Genie" placeholder="Ask about a meal…" maxLength={2400} />
           {signedIn && <VoiceInput disabled={busy} onStatus={setVoiceStatus} onTranscript={(transcript) => {
             const current = composer.current?.value.trim()
             setDraft([current, transcript].filter(Boolean).join(' ').slice(0, 2400))
@@ -132,14 +132,23 @@ export function Chat({ conversation, draft, busy, setDraft, send, add, openOrder
 }
 
 function ChatTurn({ turn, pending, add, disabled, openOrder }: {
-  turn: Turn; pending: boolean; add: (dishId: string) => void; disabled: boolean; openOrder: (orderId: string) => void
+  turn: Turn; pending: boolean; add: (dishId: string, constraints?: BasketConstraints) => void
+  disabled: boolean; openOrder: (orderId: string) => void
 }) {
-  const recommendations = turn.tools.flatMap((tool) => {
+  const completedCheckout = turn.tools.some((tool) => tool.status === 'completed'
+    && ['add_to_cart', 'update_cart_item', 'replace_cart_item', 'preview_order'].includes(tool.name))
+  const reply = turn.reply.normalize('NFKC').toLowerCase()
+  const recommendations = completedCheckout || pending || turn.error ? [] : turn.tools.flatMap((tool) => {
     if (tool.name !== 'search_restaurants' || tool.status !== 'completed') return []
     const result = tool.output as { restaurants?: { name: string; matching_dishes?: Dish[] }[] } | undefined
-    return (result?.restaurants ?? []).flatMap((restaurant) => (restaurant.matching_dishes ?? []).map((dish) => ({ dish, restaurant: restaurant.name })))
+    const constraints = Object.fromEntries(Object.entries(tool.input ?? {}).filter(([key]) => basketFilterKeys.has(key))) as BasketConstraints
+    return (result?.restaurants ?? []).flatMap((restaurant) => (restaurant.matching_dishes ?? [])
+      .filter((dish) => dish.id && reply.includes(dish.name.normalize('NFKC').toLowerCase()))
+      .map((dish) => ({ dish, restaurant: restaurant.name, constraints })))
   })
-  const unique = [...new Map(recommendations.filter(({ dish }) => dish.id).map((item) => [item.dish.id, item])).values()].slice(0, 3)
+  const unique = recommendations.filter((candidate, index) =>
+    recommendations.findIndex(({ dish }) => dish.id === candidate.dish.id) === index,
+  ).slice(0, 3)
   return (
     <article className="turn">
       <p className="user-message">{turn.request}</p>
@@ -147,13 +156,13 @@ function ChatTurn({ turn, pending, add, disabled, openOrder }: {
         <span className="genie-avatar" aria-hidden><Sparkles size={19} /></span>
         <div className="genie-content">
           <strong className="genie-name">Genie</strong>
-          {!!turn.tools.length && <div className="tool-trace" aria-label="Tool activity">{turn.tools.map((tool, index) => <ToolTrace tool={tool} key={`${tool.name}-${index}`} />)}</div>}
+          {!!turn.tools.length && <ToolActivity tools={turn.tools} />}
           {turn.reply && <div className="reply">{turn.reply}</div>}
           {turn.reply && !pending && !turn.error && <ReadReply text={turn.reply} />}
           {turn.error && turn.error !== turn.reply && <Notice>{turn.error}</Notice>}
           {!turn.reply && !turn.error && pending && <p className="loading-line"><Loader2 size={15} className="spin" /> Genie is working…</p>}
           {unique.length > 0 && !pending && !turn.error && <div className="dish-grid chat-dishes">
-            {unique.map(({ dish, restaurant }) => <DishCard key={dish.id} dish={dish} restaurant={restaurant} onAdd={() => add(dish.id)} disabled={disabled} />)}
+            {unique.map(({ dish, restaurant, constraints }) => <DishCard key={dish.id} dish={dish} restaurant={restaurant} onAdd={() => add(dish.id, constraints)} disabled={disabled} />)}
           </div>}
           {turn.order && <button className="button button-secondary order-link" onClick={() => openOrder(turn.order!.order_id)}><Check size={16} /> View order <ArrowRight size={17} /></button>}
         </div>
@@ -162,6 +171,7 @@ function ChatTurn({ turn, pending, add, disabled, openOrder }: {
   )
 }
 
+const basketFilterKeys = new Set(['diet', 'jain_friendly', 'allergens', 'budget', 'max_eta_minutes', 'min_spice_level', 'max_spice_level'])
 const hiddenFields = /token|secret|password|confirmation_id|approval_id|preview_ref|authorization|address|^lat$|^lng$|description/i
 
 function sanitizeTrace(value: unknown): unknown {
@@ -171,6 +181,18 @@ function sanitizeTrace(value: unknown): unknown {
   }
   if (typeof value === 'string') return value.slice(0, 500)
   return value
+}
+
+function ToolActivity({ tools }: { tools: ToolEvent[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const latest = tools.at(-1)!
+  return (
+    <details className="tool-activity" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary><Zap size={15} /><strong>MCP activity</strong><span>{toolLabels[latest.name] ?? latest.name.replaceAll('_', ' ')}</span>
+        {latest.status === 'started' ? <Loader2 className="spin" size={14} aria-label="Running" /> : <ChevronDown size={15} />}</summary>
+      {expanded && <div className="tool-trace">{tools.map((tool, index) => <ToolTrace tool={tool} key={`${tool.name}-${index}`} />)}</div>}
+    </details>
+  )
 }
 
 function ToolTrace({ tool }: { tool: ToolEvent }) {
@@ -191,7 +213,7 @@ function OrderPreview({ preview, state, busy, send }: { preview: Preview; state:
       <header>
         <span className="panel-icon"><Utensils size={20} /></span>
         <div><h2>Review your order</h2><p>{preview.restaurant_name || preview.restaurant_id}</p></div>
-        <span className="status-chip">Awaiting approval</span>
+        <span className="status-chip">{extra ? 'High total' : 'Ready to confirm'}</span>
       </header>
       <ul className="order-items">
         {preview.items.map((item) => <li key={item.dish_id}><span>{item.quantity} × {item.name}</span><strong>{money.format(item.subtotal)}</strong></li>)}
