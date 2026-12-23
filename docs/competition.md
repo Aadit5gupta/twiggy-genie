@@ -2,6 +2,17 @@
 
 The participant submission page sets the deadline at **27 December 2026, 11:59 p.m. IST**. Its deadline governs this submission. AccioJob’s public rules also describe the solo entry, permitted AI-tool assistance and a personal, one-attempt, 15–20-minute walkthrough. The public rules currently show an earlier date than the participant page. [AccioJob Round 2 rules](https://acciojob.com/aiopen/rules)
 
+## Submission links
+
+| Field | Verified value |
+| --- | --- |
+| Repository | [Aadit5gupta/twiggy-genie](https://github.com/Aadit5gupta/twiggy-genie) |
+| Public application | [Twiggy Genie](https://twiggy-genie-gfap.onrender.com/). **Try demo** opens an isolated visitor account. |
+| MCP endpoint | [Public Streamable HTTP endpoint](https://twiggy-genie-gfap.onrender.com/mcp) |
+| Evaluation token | `POST https://twiggy-genie-gfap.onrender.com/api/eval/token` |
+| Frozen runtime | [`a036ca0`](https://github.com/Aadit5gupta/twiggy-genie/tree/competition-release-a036ca0) |
+| Description and evidence | [Three-line description](submission.txt) · [Verification report](verification.md) · [AI usage](ai-usage.md) |
+
 ## Submission checks
 
 - The public GitHub repository must have been created after **21 December 2026 at 12:00 a.m. IST**. Verify the GitHub repository creation timestamp, which is distinct from the first commit timestamp.
