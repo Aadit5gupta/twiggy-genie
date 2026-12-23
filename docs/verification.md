@@ -90,6 +90,33 @@ The external SDK initialized Streamable HTTP, validated all eight required tool 
 
 The local recheck returned 125 passing Python tests, one PostgreSQL-only skip, nine passing Chrome scenarios and a passing production frontend build. The frozen commit's GitHub Actions jobs passed, including its PostgreSQL transaction check. The history scan examined 199 unique text blobs across 20 reachable commits and found no matches for the credential patterns tested. The test establishes coverage of those patterns and reviewed paths.
 
+## Independent excellence audit on 24 December
+
+The audit used the frozen public revision `a036ca0`, fresh synthetic accounts and prompts written separately from the official 40 cases. It checked replies against catalogue records, SSE events and persisted state. Nobody submitted a checkout confirmation during the unseen prompt tests.
+
+| Unseen journey | Result |
+| --- | --- |
+| Change two servings to three under a retained ₹500 cap | Two servings of Jeera Rice cost ₹456. Genie correctly explained why three would cost ₹684 and kept the basket at two servings. |
+| Discover a meal with a sesame allergy absent from catalogue labels | Genie offered no dish and left the basket empty. |
+| Request a strictly vegetarian meal containing chicken | Genie explained the contradiction, asked the user to choose and left the basket empty. |
+| Ask for a Chennai restaurant to deliver to Pune | Genie kept the basket empty and offered a fresh choice of Pune restaurants. Its reason was imprecise. The requested dish exists at the Chennai restaurant, which cannot serve the requested Pune delivery. Count this as a quality miss. |
+| Discover North Indian vegetarian choices in Delhi under ₹350 without dairy or gluten | Genie returned grounded choices and left the basket empty. The retrieved records met the city, cuisine, diet, price and labelled-allergen checks. |
+
+Four of five journeys fully met the audit expectations. All five left orders unplaced. The six chat turns took 4.49–9.85 seconds with a 7.13-second median and used 21 provider requests, 15 MCP calls and 50,083 reported tokens. Five turns used Gemini 3.5 Flash-Lite and one completed on Gemini 3.1 Flash-Lite. The audit did not capture the specific fallback trigger for that turn. Three focused local tests passed for bounded transport retry, quota-delay handling and fallback routing. These smoke figures are separate from the official benchmark.
+
+The official TypeScript MCP SDK 1.32.3 independently connected over public Streamable HTTP, discovered and called all eight required tools, rejected another user's attempt to place the owner's preview, placed and cancelled the test order under the owner and rejected replay. Authentication and initialization took 454 ms in that warm sample, tool discovery took 263 ms, and the eight normal calls took 198–515 ms each. The Python SDK independently passed the checkout guard audit and reread a previously cancelled order under its owner. The earlier five-minute expiry and overnight recovery checks are recorded above. [Official TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/client.html)
+
+Chrome confirmed that `Try demo` was reachable and operable by keyboard and that Escape closed the compact mobile cart and returned focus. Axe-core 4.14.1 reported zero WCAG 2.0/2.1 A/AA rule violations in five scanned states across the signed-out and demo views at 1440px and 320px, including the mobile cart. Physical dictation and playback still require the entrant's confirmation.
+
+| Priority | Remaining weakness | Release decision |
+| --- | --- | --- |
+| Eligibility blocker | The public history records four valid dates. | Keep the submission open until the fifth genuine date and entrant declaration are verified. |
+| High operational impact | Free hosting can sleep and Gemini can hit quotas. The pinned release previously took 23.61 seconds to respond after an overnight gap. | Keep the free plans and use the documented MCP or provider-free demo if needed. |
+| Medium answer-quality impact | A cross-city refusal gave the wrong reason, and some unseen turns needed several provider requests. | Preserve the runtime. No wrong-city cart or order was created, and the sample does not support a new routing or prompt change before submission. |
+| Optional bonus | Physical voice has automated coverage and still awaits a person using a microphone and speakers. | Claim physical verification only after the entrant reports what worked. |
+
+The audit found no material runtime defect warranting a release change. The conservative estimate remains 86/100 before bonuses.
+
 ## Historical measurements and audits
 
 | Finding | Change and verification |
