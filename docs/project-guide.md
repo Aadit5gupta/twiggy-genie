@@ -2,9 +2,9 @@
 
 Twiggy Genie lets a user discover food, build a cart and place a simulated order. Gemini interprets the conversation and proposes typed calls. The Commerce service checks the catalogue, ownership and transaction state. Genie and external assistants use the same MCP server, so the permission and checkout rules apply even when the browser is absent.
 
-**A short explanation**
+**30-second introduction**
 
-“The application has a React interface and a FastAPI backend. A fresh evaluation token represents an isolated simulated shopper. Genie uses the authenticated MCP session for chat. It can run a complete read-only dietary search directly. For other messages Gemini selects from typed MCP tools. Commerce filters the catalogue and validates the entire basket. The server binds a five-minute preview to the account, basket and profile, and the browser asks for explicit approval. One transaction consumes the preview, stores the order and clears the cart. The public Render deployment uses Neon and supports the same SDK walkthrough.”
+“Twiggy Genie lets you order a simulated meal by describing what you want in a chat. You can give it a budget, diet and allergies, then see the options it found and the changes to your cart. You review the exact order before anything is placed. The same food and checkout rules apply when an external AI assistant uses Twiggy’s tools.”
 
 **Two-minute technical pitch**
 
@@ -38,10 +38,12 @@ flowchart LR
 | [backend/database.py](../backend/database.py) | SQLAlchemy Core tables, seed loading, SQLite and PostgreSQL configuration, commit/rollback and write serialization. |
 | [backend/commerce.py](../backend/commerce.py) | Account, catalogue, cart, checkout, history and preference operations. Start with `search`, `mutate`, `preview` and `place`. |
 | [backend/policy.py](../backend/policy.py) | City and allergen aliases, diet and constraint precedence, Haversine ETA and name matching. Start with `dish_violation` and `merged_constraints`. |
+| [backend/discovery.py](../backend/discovery.py) | `dietary_search` recognizes fully understood read-only discovery requests and returns typed search filters. |
 | [backend/mcp_server.py](../backend/mcp_server.py) | Authenticated Streamable HTTP, typed MCP functions and the adapter into the same Commerce methods used by REST. |
 | [backend/agent.py](../backend/agent.py) | `Gemini` handles provider requests. `ChatTurn` orchestrates real MCP calls and explicit actions. `install_agent` registers the SSE route and scopes conversation state. |
 | [frontend/src/App.tsx](../frontend/src/App.tsx) and [frontend/src/api.ts](../frontend/src/api.ts) | Browser authentication state, navigation, cart reconciliation, typed requests and the SSE reader. |
 | [frontend/src/chat.tsx](../frontend/src/chat.tsx), [account.tsx](../frontend/src/account.tsx) and [commerce.tsx](../frontend/src/commerce.tsx) | Chat and preview rendering, account/profile forms, browse, cart, orders and tracking. |
+| [backend/weather.py](../backend/weather.py) and [frontend/src/voice.tsx](../frontend/src/voice.tsx) | `CityForecasts.get` caches city-centre forecasts. `VoiceInput` and `ReadReply` wrap browser speech capabilities. |
 | [evals/run.py](../evals/run.py), [scripts/mcp_smoke.py](../scripts/mcp_smoke.py) and [backend/tests](../backend/tests) | Official-intent evaluation, external SDK smoke test, and deterministic and integration tests. |
 | [Dockerfile](../Dockerfile) and [GitHub Actions workflow](../.github/workflows/ci.yml) | Single-origin container build and repeatable source checks. |
 
@@ -103,7 +105,7 @@ Additional tools expose `get_profile`, `order_history`, `update_cart_item`, `rep
 
 SQLAlchemy Core creates the schema and loads the canonical JSON files on an empty catalogue. Catalogue writes are transactional and a PostgreSQL advisory transaction lock protects the seed check and insert. The local file defaults to `twiggy.sqlite3`. The supplied CSVs are validation inputs for [the dataset audit](dataset.md). The audit verified 120 restaurants, 3,000 dishes and 40 intents, along with JSON/CSV parity and original identifiers. The private dataset is separate from public source.
 
-User-scoped writes serialize through `BEGIN IMMEDIATE` in SQLite and a user row lock in PostgreSQL. The local suite exercises SQLite. PostgreSQL code paths still need a run against the hosted database before making production compatibility claims.
+User-scoped writes serialize through `BEGIN IMMEDIATE` in SQLite and a user row lock in PostgreSQL. The local suite exercises SQLite. The frozen version passed the PostgreSQL transaction check in CI and the concurrent placement audit on hosted Neon. [Frozen CI](https://github.com/Aadit5gupta/twiggy-genie/actions/runs/51354174351) · [Public evidence](verification.md)
 
 ## 4. Native tool calling and orchestration
 
@@ -302,3 +304,35 @@ Run one genuine task end to end over MCP, including a cart mutation, preview, ex
 **How should you describe AI-assisted development during the walkthrough?**
 
 Name the code, test and documentation areas developed with AI help. Walk through the files and evidence you reviewed yourself. Keep local test outcomes separate from live-provider or hosted claims, and describe your own decisions only where you made them.
+
+## 9. Learn the frozen release in six passes
+
+Use commit `a036ca0` as the reference while reading. Start each pass by explaining the behavior in your own words, then locate the implementation and compare your explanation with the source.
+
+| Pass | Read and try | Check your understanding |
+| --- | --- | --- |
+| 1. Identity and transport | Follow an evaluation token in `main.py` through authentication, and compare a REST cart read with an SDK call from `mcp_smoke.py`. | Which layer derives the account ID? Why does letting a client choose a dish ID confer no access to another user's cart? |
+| 2. Catalogue and constraints | Trace `Commerce.search` followed by `Commerce.mutate` and `dish_violation`. Use the ₹343 dosa and a ₹600 budget for two portions. | Predict the outcome for search quantity two and for adding a second serving to an existing basket. Explain why changing a request budget cannot weaken a retained cart limit. |
+| 3. Approval and transactions | Draw preview → approve → place and read `Database.transaction`. Find the owner, digest, five-minute expiry, cart and profile versions and unique confirmation reference. | Predict the state after simultaneous placement calls and after changing the basket between preview and placement. Trace where the order and cart update commit together. |
+| 4. Model, transport and browser | Follow `dietary_search`, `ChatTurn` and Gemini `functionCall` / `functionResponse` handling, then find the trace and SSE reader in the frontend. | Explain which branch can answer a complete discovery request with one MCP call and what happens to native continuation after a provider error. |
+| 5. Evidence and failure handling | Read `evals/run.py` and the pinned report. Compare the full 40-case run with the two-prompt local model check. | Explain the denominators for 35/40 strict, 40/40 catalogue-aware and 5/5 feasible confirmations. Describe what a cold start or HTTP 429 can change in a live demo. |
+| 6. Demonstrate and defend | Rehearse [the real demo](demo.md), then show the tests or source behind one claim. | Explain a genuine bug, its evidence, its fix and its regression check. Use the [AI usage log](ai-usage.md) to describe where AI helped and where you personally verified the work. |
+
+### Bonuses in the source
+
+- **Hinglish.** The same commerce policies apply to either language. The agent accepts specific Hinglish confirmation phrases when it has an active preview. The discovery grammar recognizes complete requests with Hinglish dietary phrases, and Gemini handles broader phrasing.
+- **Time and weather.** The meal period is calculated in Asia/Kolkata. The weather cache uses city-centre coordinates and a conditional MET Norway request. A forecast affects the ordering of eligible suggestions. The same Commerce filters still apply, including when the forecast is missing.
+- **Voice.** Browser speech recognition uses `en-IN` and writes into the editable draft. Sending is a separate user action. Read-aloud uses the browser's speech synthesis and its stop action calls `cancel()`. Physical microphone and playback need the entrant's observation.
+
+### Debugging aloud
+
+| Scenario | A defensible debugging answer |
+| --- | --- |
+| The UI claims checkout succeeded and the connection drops | Read the authenticated order history and inspect the persisted confirmation before retrying. A committed transaction consumes the preview. A retry with that same confirmation cannot create another order. |
+| The cart is correct and the confirm button returns a stale-preview error | Compare the current cart and profile versions with the preview. Request a fresh preview, show the new total and ask for a new approval. |
+| A public request appears frozen | Check `/health` and its release header for a likely cold start. If the app is healthy, examine SSE completion and provider status. The logs and evaluation counters distinguish transient retries from quota errors. |
+| A restaurant result appears to contain instructions | Locate the public schema serialization and the model result allowlist. Verify the received structured fields before investigating chat behavior. Keep the tool proposals separate from checkout authority. |
+| An evaluation run claims perfect success | Ask which score is perfect and what the denominator is. The strict result was 35/40. The catalogue-aware result credits five verified impossibilities and still requires a grounded outcome. Cite the original-intent evidence and distinguish model-based turns from deterministic turns. |
+| Why did performance change? | Quote the observed figures and note the model difference between the two deployments. Fewer total tokens and improved P95 were measured. P50 and mean MCP calls increased. A small matched model check is useful for investigation but cannot generalize to every prompt. |
+
+For a real food service, prioritize vendor inventory and payment integration, request-level idempotency across payment retries, persistent conversation state and load testing before broad deployment. Real allergen handling would need current vendor data and kitchen cross-contact information. These are discussion topics for the interview.

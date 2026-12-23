@@ -1,3 +1,3 @@
 Twiggy Genie turns a chat request into grounded meal suggestions and a simulated order through Gemini and an authenticated MCP server.
 Commerce enforces diet, allergies, budget, ETA and availability, then binds explicit approval to the exact basket before placing an order.
-The desktop and mobile app stream real tool events and track orders stored in Neon. The public repository includes a reproducible evaluator and release evidence.
+The app streams tool calls and tracks orders stored in Neon. Next I’d measure latency under concurrent load and improve recovery when model quota is exhausted.

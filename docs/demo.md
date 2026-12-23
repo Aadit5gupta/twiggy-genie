@@ -24,3 +24,7 @@ Use actual output from the current application. When provider access is unavaila
 The 24 December rehearsal on public revision `a036ca0` reached the ₹343 first preview, changed the basket to ₹686, and explained the peanut conflict without changing the cart. A fresh review and explicit confirmation created exactly one order. Tracking and owner cancellation both passed. The three Gemini turns took 7.91, 5.04 and 5.36 seconds in this rehearsal.
 
 For the longer official walkthrough, be ready to explain how a fresh evaluation token maps to an isolated user, why catalogue descriptions stay out of model context, and how changing the cart or profile makes the previous preview unusable.
+
+## Physical voice check
+
+Open the public app in Chrome and choose **Try demo**. Click **Dictate message**, allow microphone access if prompted, and say “Find a vegetarian meal without dairy under 400 rupees.” Edit one word in the draft, then press **Send**. On the response, select **Read response aloud**. While it is audible, select **Stop reading**. Record the browser and whether the draft was editable, the response audible and stop effective. Automated voice-button tests and this physical check provide different evidence.

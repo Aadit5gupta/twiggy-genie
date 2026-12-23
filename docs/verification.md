@@ -80,6 +80,16 @@ The first redesign candidate, `bcf6a72`, passed the browser and commerce regress
 - **Product limits.** Orders, travel ETA and availability are simulated. The app uses catalogue allergen labels. Pending chat state lives in memory, and external MCP clients collect human approval in their own interface.
 - **Manual verification.** Use physical Chrome dictation and playback, including edit-before-send and stopping speech. Review the [demo](demo.md), [interview guide](project-guide.md), and [three-line description](submission.txt).
 
+## 24 December submission-readiness recheck
+
+The signed-in participant form confirmed the 27 December 2026 deadline at 11:59 p.m. IST. GitHub reports that the public repository was created at 15:25 IST on 21 December, after the required unlock. The public history records four distinct IST dates. The submitted-description draft has three lines and 433 characters, and includes what the user would improve next. The participant declaration and submission are open.
+
+The public health header returned `a036ca0` before and after the SDK audit. Chrome verified fresh demo sessions, discovery, cart updates and review at 1440px and 390px. Live chat SSE and a real expandable MCP trace were checked at 1440px and 320px. The public Bengaluru meal view showed a 16°C forecast with MET Norway attribution and eight eligible cards. The same previously cancelled order remained readable by its owner. This recheck also ran the exact entrant walkthrough separately, including email login and profile setup, the ₹343 to ₹686 cart edit, a grounded peanut rejection, explicit confirmation, tracking and owner cancellation. [Walkthrough](demo.md)
+
+The external SDK initialized Streamable HTTP, validated all eight required tool schemas and rechecked the transaction safeguards. A separate contract check confirmed the exact token-only evaluation response, distinct identities with their supplied profiles and anonymous HTTP 401. Missing, expired, stale, replayed and cross-user confirmations were rejected. Concurrent placement created one order. Dietary, allergen, retained-budget and closed-restaurant checks passed. The focus run also passed three independent Gemini journeys and four provider-free discovery journeys. These are release smoke checks. The official 40-intent benchmark remains the 23 December pinned run.
+
+The local recheck returned 125 passing Python tests, one PostgreSQL-only skip, nine passing Chrome scenarios and a passing production frontend build. The frozen commit's GitHub Actions jobs passed, including its PostgreSQL transaction check. The history scan examined 199 unique text blobs across 20 reachable commits and found no matches for the credential patterns tested. The test establishes coverage of those patterns and reviewed paths.
+
 ## Historical measurements and audits
 
 | Finding | Change and verification |

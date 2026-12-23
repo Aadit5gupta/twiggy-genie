@@ -2,6 +2,8 @@
 
 The participant submission page sets the deadline at **27 December 2026, 11:59 p.m. IST**. Its deadline governs this submission. AccioJob’s public rules also describe the solo entry, permitted AI-tool assistance and a personal, one-attempt, 15–20-minute walkthrough. The public rules currently show an earlier date than the participant page. [AccioJob Round 2 rules](https://acciojob.com/aiopen/rules)
 
+The signed-in participant portal was rechecked on 24 December. Its three required fields are the public GitHub repository link, the live solution link and the three-line description of what it does, how it is built and what to do next. The portal also requires the entrant's own understanding declaration. The MCP and evaluation-token URLs are supporting evidence in the repository. The portal form has received no input.
+
 ## Submission links
 
 | Field | Verified value |
