@@ -306,11 +306,14 @@ dialog::backdrop { background: #211a1459; }
   .composer-wrap { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .stepper button, .remove-button { width: 36px; height: 38px; }
 }
-@media (max-width: 415px) {
+@media (max-width: 450px) {
   .sign-in-button { width: 34px; padding: 0; }
   .sign-in-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .topbar .demo-button { padding-inline: 8px; gap: 3px; font-size: 12px; }
   .city-button span { max-width: 68px; }
+}
+@media (max-width: 382px) {
+  .topbar .brand-wordmark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }

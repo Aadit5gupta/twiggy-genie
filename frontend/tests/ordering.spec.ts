@@ -101,6 +101,22 @@ test('guest demo opens in a fresh isolated session', async ({ page }) => {
   await expect(page.getByText('No orders yet', { exact: true })).toBeVisible()
 })
 
+test('compact mobile header keeps the city and cart clear of the brand', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try demo', exact: true }).click()
+  const city = page.getByRole('button', { name: 'Bengaluru' })
+  await expect(city).toBeVisible()
+  const wordmark = page.locator('.topbar .brand-wordmark')
+  await expect(wordmark).toHaveCSS('clip-path', 'inset(50%)')
+  const brand = await page.locator('.topbar .brand-mark').boundingBox()
+  const cityBounds = await city.boundingBox()
+  if (!brand || !cityBounds) throw new Error('Expected the brand mark and city controls')
+  expect(brand.x + brand.width).toBeLessThan(cityBounds.x)
+  await page.getByRole('button', { name: 'Open cart, 0 items' }).click()
+  await expect(page.getByRole('complementary', { name: 'Your cart' })).toBeVisible()
+})
+
 test('voice recognition fills a draft and unsupported browsers keep text input', async ({ page, browser }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'SpeechRecognition', {

@@ -5,7 +5,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? 'brand brand-compact' : 'brand'}>
       <span className="brand-mark" aria-hidden><Utensils size={18} strokeWidth={2.2} /><Sparkles size={11} fill="currentColor" /></span>
-      <span>Twiggy <strong>Genie</strong></span>
+      <span className="brand-wordmark">Twiggy <strong>Genie</strong></span>
     </div>
   )
 }
