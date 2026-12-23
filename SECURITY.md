@@ -29,7 +29,11 @@ Genie waits for a new explicit acknowledgement of the current preview. An extern
 
 ## Evidence and residual limits
 
-Use the backend test suite and `python scripts/mcp_smoke.py PUBLIC_ORIGIN --audit --wait-for-expiry` for public protocol checks. The extended audit uses isolated test identities, rejects unauthenticated discovery, probes cross-account cart and order access, checks retained budget and closed-store rules, verifies extra high-value approval, and waits out a real confirmation's five-minute expiry. A separate browser and provider trust boundary still applies. Chat state and the model cooldown are process-local. Orders and transaction approval enforcement come from the database.
+Use the backend test suite and `python scripts/mcp_smoke.py PUBLIC_ORIGIN --audit --wait-for-expiry` for public protocol checks. The extended audit uses isolated test identities and checks anonymous and invalid bearer rejection, cross-account cart and order access, malformed inputs, retained budgets, unavailable restaurants and menu descriptions. It also checks separate high-value approval, stale and expired previews, and that simultaneous placement requests create one order. Chat state and the model cooldown are process-local. Orders and transaction approval enforcement come from the database.
+
+Recommendation cards carry the search's hard food and spending constraints to the basket mutation. Commerce revalidates the authenticated user and entire proposed basket. Expanded tool traces show a bounded, filtered representation of the tool event. Session and approval IDs, addresses, coordinates and descriptions are filtered before display.
+
+On the final public revision, all eight flagged source descriptions stayed out of menu and search results. Two additional instruction-like test strings were excluded in an isolated local fixture. The public checkout audit verified that simultaneous placement produced one order, and a separate Neon read confirmed the persisted order and cancellation. [Release evidence](evals/results/render-a036ca0-summary.json)
 
 Public clients have permission to create isolated simulated evaluation users. For a public deployment, enforce request body size and model-use quotas at the network boundary and verify that trusted proxy settings preserve real client IPs for rate limits. Deployment owners must set logging and retention appropriate to the environment.
 

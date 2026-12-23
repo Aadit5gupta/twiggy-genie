@@ -5,7 +5,7 @@ Start with the [public application](https://twiggy-genie-gfap.onrender.com/) in 
 | Time | Show |
 | --- | --- |
 | 0:00–0:25 | Open the profile and point out diet, allergy and ₹750 budget. Start a new conversation. |
-| 0:25–0:55 | Ask “Order a Mysore Masala Dosa from Chaat Hub 1 under ₹750 and within 45 minutes. I’m vegetarian and allergic to peanuts.” Expand a real search or add tool event and show the cart and preview. |
+| 0:25–0:55 | Ask “Order a Mysore Masala Dosa from Chaat Hub 1 under ₹750 and within 45 minutes. I’m vegetarian and allergic to peanuts.” Open **MCP activity**, expand one tool result and show the cart and preview. |
 | 0:55–1:20 | Say “Make it two.” The recommended item D0001 costs ₹343 per portion, so two total ₹686 and the original constraints still apply. |
 | 1:20–1:45 | Ask “Could I add Lemon Rice from Chaat Hub 1? Keep my peanut allergy and ₹750 maximum.” Each Lemon Rice variant at that restaurant lists peanut. Show that the cart remains at two portions, then request a fresh preview if needed. |
 | 1:45–2:10 | Review the exact basket and delivery details and confirm. Open the stored order and show its tracked state. |
@@ -14,9 +14,9 @@ Start with the [public application](https://twiggy-genie-gfap.onrender.com/) in 
 
 ```sh
 python scripts/mcp_smoke.py https://twiggy-genie-gfap.onrender.com --timeout 120
-python -m evals.run --base-url https://twiggy-genie-gfap.onrender.com --limit 40 --interval 10
+python -m evals.run --base-url https://twiggy-genie-gfap.onrender.com --revision a036ca050e75cac14c09651dac4e673d3efeb3bc --limit 40 --interval 8 --declared-free-tier
 ```
 
-Use actual output from the current application. When provider access is unavailable, the standalone MCP ordering flow still demonstrates authentication, catalogue enforcement and confirmation. Report natural-language evaluation as blocked until real provider calls succeed.
+Use actual output from the current application. When provider access is unavailable, ask “Find me a vegetarian dinner without dairy under ₹400” to show the read-only MCP discovery path. The standalone SDK ordering flow can then demonstrate authentication, catalogue enforcement and confirmation. If the free service has been idle, allow it to wake and check `/health` before entering the demo.
 
 For the longer official walkthrough, be ready to explain how a fresh evaluation token maps to an isolated user, why catalogue descriptions stay out of model context, and how changing the cart or profile makes the previous preview unusable.

@@ -10,13 +10,13 @@ Twiggy Genie is a simulated food-ordering assistant for India AI Open Round 2. I
 
 ## Latest verified release
 
-The public app serves `eef2205`. It completed all **40 official intents in one pinned pass**. The reviewed result was **35/40 strict** and **40/40 catalogue-aware**, with **zero detected constraint violations or premature orders**. All **five feasible measured checkout workflows** completed with confirmation. The five strict misses were independently verified catalogue impossibilities. [Fixed-revision evaluation](evals/results/render-eef2205-summary.json)
+The public app serves [`a036ca0`](https://github.com/Aadit5gupta/twiggy-genie/commit/a036ca050e75cac14c09651dac4e673d3efeb3bc). All **40 official intents completed** in one pass on that revision. Both raw and reviewed scoring returned **35/40 strict** and **40/40 catalogue-aware**, with **zero detected constraint violations**, **zero premature orders**, and **5/5 feasible checkout workflows confirmed**. The five strict misses were checked against the actual catalogue. [Fixed-revision evidence](evals/results/render-a036ca0-summary.json)
 
-The run averaged **2.13 tool calls**, used **263,454 reported tokens**, and measured **5.93 s P50** and **30.84 s P95**. Ten requests used the read-only MCP search without Gemini, including all five previously missed dietary discovery cases. Gemini 3.1 Flash-Lite handled the other 30 cases while the primary hit its quota. The independent vegetarian refusal explained the conflict and kept the cart empty. Explore adds city-centre forecasts to time-of-day suggestions when available. [Release verification](docs/verification.md)
+The run used **250,406 reported tokens** and **95 provider requests**, averaging **2.43 tool calls** per intent. P50 was **7.91 s** and P95 was **18.12 s**. Compared with the verified rollback baseline, P95 and token use fell while median latency and average tools increased. The runs used different Gemini models. The latest release has **15 provider-free cases**, six correct clarifications and no case-level infrastructure failure. [Verification and comparison](docs/verification.md)
 
 ![Twiggy Genie on desktop](frontend/screenshots/genie-desktop.jpg)
 
-[Mobile screenshot](frontend/screenshots/genie-mobile.jpg)
+[Mobile chat](frontend/screenshots/genie-mobile.jpg) · [Mobile checkout](frontend/screenshots/genie-mobile-review.jpg) · [Expanded MCP details](frontend/screenshots/genie-desktop-trace.jpg)
 
 ## Run locally
 
@@ -85,9 +85,9 @@ python -m evals.agent_smoke --base-url http://127.0.0.1:8000
 python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-Verification includes the local Python suite, the PostgreSQL transaction check in CI, and six Chromium scenarios. Browser checks cover account flows, checkout, streaming, mobile navigation, meal suggestions, editable voice drafts and sending visible reply text to a speech-synthesis test double.
+Verification includes the local Python suite, the PostgreSQL transaction check in CI, and nine Chromium scenarios. Browser checks cover account flows, checkout, streaming, mobile navigation, meal suggestions, editable voice drafts and sending visible reply text to a speech-synthesis test double.
 
-The historical benchmarks are kept with their original revisions and scores. The first public run used `09e636e`, the six-case quota follow-up used `546c517`, and the first completed fixed-revision run used `992e009`. [Original public evaluation and retest](evals/results/render-dec23-summary.json) · [Previous fixed-revision evaluation](evals/results/render-992e009-summary.json)
+The historical benchmarks are kept with their original revisions and scores. The historical reports keep results by revision. [Original public evaluation and retest](evals/results/render-dec23-summary.json) · [Earlier fixed revision](evals/results/render-992e009-summary.json) · [Verified rollback benchmark](evals/results/render-eef2205-summary.json) · [Redesign candidate](evals/results/render-bcf6a72-summary.json) · [Superseded partial run](evals/results/render-b4bdd27-partial.json)
 
 The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory. Use `--regrade-from` with a saved trace to apply evaluator fixes without calling Gemini again.
 
@@ -101,11 +101,11 @@ Use `python -m evals.dietary_smoke --base-url https://twiggy-genie-gfap.onrender
 | M2 Commerce API | Local lifecycle tests and public simulated ordering passed. |
 | M3 MCP | All eight mandatory tools verified on the public service with the official SDK. |
 | M4 Genie | Genuine Gemini ordering, clarification and Hinglish passed on the public service. |
-| M5 Guardrails | Verified locally through REST and MCP |
+| M5 Guardrails | Verified through local REST and public MCP audits. |
 | M6 Evaluations | All 40 official cases completed in one pinned public pass, without case-level infrastructure failures. |
 | G1 Streaming and tool trace | Real tool events and checkout streamed on the public service. |
-| G2 Preference memory | Verified locally from simulated order history |
-| G3 Live tracking | Public SSE delivered both PLACED and ACCEPTED events. |
+| G2 Preference memory | Order-derived preferences can be viewed and cleared. |
+| G3 Live tracking | Public SSE delivered both PLACED and ACCEPTED events, and the owner cancelled the simulated order. |
 | Time-of-day and weather | Verified in the public Incognito demo with city-centre forecasts and eligible catalogue items |
 
 See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/deployment.md), [demo](docs/demo.md), and [competition handoff](docs/competition.md).
@@ -115,8 +115,8 @@ See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/
 - The public app runs on a Free Render service. It can cold-start after inactivity.
 - The external MCP server enforces a preview ID and separate high-value approval where applicable. The human approval event belongs to the external client's UI.
 - Delivery is simulated. Allergen checks use catalogue labels and cannot verify kitchen handling.
-- Live language-model results depend on the provider and quota. Native function calling and one Hinglish checkout passed. The official suite still contains failures.
+- Live model access depends on Gemini quota. The five strict misses all arose from catalogue gaps.
 - Browser dictation and read-aloud use Web Speech where supported. Automated tests check draft-only dictation, text fallback and the browser speech request. Physical microphone and speaker output remain unverified.
-- The competition requires genuine commits across five days. The repository currently records work on 21, 22 and 23 December 2026.
+- The competition requires genuine commits across five days. Check the [submission status](docs/verification.md) for the eligibility count and manual actions.
 
 Read the [submission description](docs/submission.txt) and the [verification report](docs/verification.md) before submitting.

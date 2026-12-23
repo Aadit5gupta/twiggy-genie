@@ -1,3 +1,3 @@
-Twiggy Genie is a conversational food-ordering simulator backed by an authenticated Commerce API and Streamable HTTP MCP server.
-Its policy engine validates diet, allergies, basket budget, ETA and availability, then binds checkout approval to the displayed order.
-The responsive app streams real tool events and tracks persisted orders. The repository includes automated tests and a reproducible intent evaluator.
+Twiggy Genie turns a chat request into grounded meal suggestions and a simulated order through Gemini and an authenticated MCP server.
+Commerce enforces diet, allergies, budget, ETA and availability, then binds explicit approval to the exact basket before placing an order.
+The desktop and mobile app stream real tool events and track orders stored in Neon. The public repository includes a reproducible evaluator and release evidence.

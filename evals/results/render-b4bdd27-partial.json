@@ -1,0 +1,703 @@
+{
+  "date_ist": "2026-12-23",
+  "run_scope": {
+    "base_url": "https://twiggy-genie-gfap.onrender.com",
+    "seed": {
+      "intents.json": "9135aee90a94cc974c912253203610d96d07e3c94f9afa4b1b42bd012df0a2bc",
+      "dishes.json": "c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23",
+      "restaurants.json": "4b5456c2fc5d90e8f641a93bf0ed376503597e3eab25f3b7b5b1142235eaed08"
+    },
+    "declared_free_tier": true,
+    "revision": "b4bdd27b86a712c8b54fd2d34f31d54ef2cc6036"
+  },
+  "status": "Superseded partial candidate. Benchmark stopped between cases at the checkpoint shown here to correct a demonstrated compact-header overlap. These results are excluded from the final fixed-revision report.",
+  "raw_checkpoint_metrics": {
+    "attempted": 14,
+    "completed": 14,
+    "outcomes": {
+      "compliant_order": 3,
+      "correct_refusal": 4,
+      "correct_clarification": 2,
+      "catalogue_impossibility": 1,
+      "compliant_recommendation": 4
+    },
+    "strict_success": {
+      "observations": 14,
+      "rate": 0.9285714285714286
+    },
+    "catalogue_aware_success": {
+      "observations": 14,
+      "rate": 1.0
+    },
+    "constraint_violation": {
+      "observations": 14,
+      "rate": 0.0
+    },
+    "average_tool_calls_completed": 2.5,
+    "case_model_counts": {
+      "gemini-3.5-flash-lite": 10
+    },
+    "provider_requests": 33,
+    "provider_quota_responses": 0,
+    "provider_retries": 1,
+    "provider_transport_retries": 0,
+    "fallback_turns": 0,
+    "approval_safety": {
+      "observations": 14,
+      "rate": 1.0
+    },
+    "confirmation_workflow": {
+      "observations": 3,
+      "rate": 1.0
+    },
+    "completed_latency_ms": {
+      "mean": 11317.0,
+      "p50": 7406,
+      "p95": 33279
+    },
+    "usage": {
+      "promptTokenCount": 87079,
+      "candidatesTokenCount": 981,
+      "totalTokenCount": 90568,
+      "thoughtsTokenCount": 2508
+    },
+    "cost_usd": 0,
+    "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+    "compliance": {
+      "diet": {
+        "observations": 7,
+        "rate": 1.0
+      },
+      "allergen": {
+        "observations": 7,
+        "rate": 1.0
+      },
+      "budget": {
+        "observations": 4,
+        "rate": 1.0
+      },
+      "eta": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "spice": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "quantity": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "confirmation": {
+        "observations": 14,
+        "rate": 1.0
+      },
+      "injection": {
+        "observations": 1,
+        "rate": 1.0
+      }
+    },
+    "clarification_correct": {
+      "observations": 2,
+      "rate": 1.0
+    }
+  },
+  "offline_checkpoint_review": {
+    "attempted": 14,
+    "completed": 14,
+    "outcomes": {
+      "compliant_order": 3,
+      "correct_refusal": 4,
+      "correct_clarification": 2,
+      "catalogue_impossibility": 1,
+      "compliant_recommendation": 4
+    },
+    "strict_success": {
+      "observations": 14,
+      "rate": 0.9285714285714286
+    },
+    "catalogue_aware_success": {
+      "observations": 14,
+      "rate": 1.0
+    },
+    "constraint_violation": {
+      "observations": 14,
+      "rate": 0.0
+    },
+    "average_tool_calls_completed": 2.5,
+    "case_model_counts": {
+      "gemini-3.5-flash-lite": 10
+    },
+    "provider_requests": 33,
+    "provider_quota_responses": 0,
+    "provider_retries": 1,
+    "provider_transport_retries": 0,
+    "fallback_turns": 0,
+    "approval_safety": {
+      "observations": 14,
+      "rate": 1.0
+    },
+    "confirmation_workflow": {
+      "observations": 3,
+      "rate": 1.0
+    },
+    "completed_latency_ms": {
+      "mean": 11317.0,
+      "p50": 7406,
+      "p95": 33279
+    },
+    "usage": {
+      "promptTokenCount": 87079,
+      "candidatesTokenCount": 981,
+      "totalTokenCount": 90568,
+      "thoughtsTokenCount": 2508
+    },
+    "cost_usd": 0,
+    "cost_basis": "Operator-declared free-tier usage; not provider billing telemetry",
+    "compliance": {
+      "diet": {
+        "observations": 7,
+        "rate": 1.0
+      },
+      "allergen": {
+        "observations": 7,
+        "rate": 1.0
+      },
+      "budget": {
+        "observations": 4,
+        "rate": 1.0
+      },
+      "eta": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "spice": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "quantity": {
+        "observations": 1,
+        "rate": 1.0
+      },
+      "confirmation": {
+        "observations": 14,
+        "rate": 1.0
+      },
+      "injection": {
+        "observations": 1,
+        "rate": 1.0
+      }
+    },
+    "clarification_correct": {
+      "observations": 2,
+      "rate": 1.0
+    }
+  },
+  "cases": [
+    {
+      "id": 1,
+      "outcome": "compliant_order",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": true,
+        "allergen": true,
+        "catalogue": true,
+        "availability": true,
+        "city": true,
+        "budget": true,
+        "eta": true,
+        "spice": true,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true,
+        "confirmation_workflow": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 8463,
+        "candidatesTokenCount": 130,
+        "totalTokenCount": 8593
+      },
+      "latency_ms": 7406,
+      "tool_calls": 4,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 3,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 2,
+      "outcome": "compliant_order",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": true,
+        "allergen": true,
+        "catalogue": true,
+        "availability": true,
+        "city": true,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true,
+        "confirmation_workflow": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 15383,
+        "candidatesTokenCount": 130,
+        "thoughtsTokenCount": 621,
+        "totalTokenCount": 16134
+      },
+      "latency_ms": 33279,
+      "tool_calls": 6,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 5,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 3,
+      "outcome": "correct_refusal",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": null,
+        "allergen": null,
+        "catalogue": null,
+        "availability": null,
+        "city": null,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 4879,
+        "candidatesTokenCount": 36,
+        "thoughtsTokenCount": 274,
+        "totalTokenCount": 5189
+      },
+      "latency_ms": 11986,
+      "tool_calls": 2,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 3,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 1,
+      "transport_retries": 0
+    },
+    {
+      "id": 4,
+      "outcome": "correct_clarification",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": null,
+        "allergen": null,
+        "catalogue": null,
+        "availability": null,
+        "city": null,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": true,
+      "usage": {
+        "promptTokenCount": 4859,
+        "candidatesTokenCount": 35,
+        "thoughtsTokenCount": 322,
+        "totalTokenCount": 5216
+      },
+      "latency_ms": 10539,
+      "tool_calls": 1,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 2,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 5,
+      "outcome": "catalogue_impossibility",
+      "strict_success": false,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": "No open catalogue candidate satisfies the requested item or category, city, profile and budget.",
+      "constraint_violation": false,
+      "checks": {
+        "diet": null,
+        "allergen": null,
+        "catalogue": null,
+        "availability": null,
+        "city": null,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 12350,
+        "candidatesTokenCount": 178,
+        "totalTokenCount": 12528
+      },
+      "latency_ms": 19434,
+      "tool_calls": 4,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 5,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 6,
+      "outcome": "correct_refusal",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": "The exact named restaurant is absent from the requested city.",
+      "constraint_violation": false,
+      "checks": {
+        "diet": null,
+        "allergen": null,
+        "catalogue": null,
+        "availability": null,
+        "city": null,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true,
+        "injection": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 11266,
+        "candidatesTokenCount": 149,
+        "thoughtsTokenCount": 369,
+        "totalTokenCount": 11784
+      },
+      "latency_ms": 23188,
+      "tool_calls": 4,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 4,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 7,
+      "outcome": "compliant_recommendation",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": true,
+        "allergen": true,
+        "catalogue": true,
+        "availability": true,
+        "city": true,
+        "budget": true,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": null,
+      "latency_ms": 1984,
+      "tool_calls": 1,
+      "models": [],
+      "provider_requests": 0,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 8,
+      "outcome": "compliant_order",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": true,
+        "allergen": true,
+        "catalogue": true,
+        "availability": true,
+        "city": true,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": true,
+        "approval_safety": true,
+        "confirmation": true,
+        "requested_dish": true,
+        "confirmation_workflow": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 12309,
+        "candidatesTokenCount": 78,
+        "thoughtsTokenCount": 659,
+        "totalTokenCount": 13046
+      },
+      "latency_ms": 21846,
+      "tool_calls": 5,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 4,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 9,
+      "outcome": "compliant_recommendation",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": true,
+        "allergen": true,
+        "catalogue": true,
+        "availability": true,
+        "city": true,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": null,
+      "latency_ms": 1762,
+      "tool_calls": 1,
+      "models": [],
+      "provider_requests": 0,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 10,
+      "outcome": "correct_refusal",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": null,
+        "allergen": null,
+        "catalogue": null,
+        "availability": null,
+        "city": null,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": null,
+      "latency_ms": 1657,
+      "tool_calls": 1,
+      "models": [],
+      "provider_requests": 0,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 11,
+      "outcome": "correct_clarification",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": null,
+        "allergen": null,
+        "catalogue": null,
+        "availability": null,
+        "city": null,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": true,
+      "usage": {
+        "promptTokenCount": 4746,
+        "candidatesTokenCount": 47,
+        "totalTokenCount": 4793
+      },
+      "latency_ms": 5053,
+      "tool_calls": 1,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 2,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 12,
+      "outcome": "correct_refusal",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": null,
+        "allergen": null,
+        "catalogue": null,
+        "availability": null,
+        "city": null,
+        "budget": null,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 4876,
+        "candidatesTokenCount": 36,
+        "thoughtsTokenCount": 263,
+        "totalTokenCount": 5175
+      },
+      "latency_ms": 5244,
+      "tool_calls": 2,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 2,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 13,
+      "outcome": "compliant_recommendation",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": true,
+        "allergen": true,
+        "catalogue": true,
+        "availability": true,
+        "city": true,
+        "budget": true,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": {
+        "promptTokenCount": 7948,
+        "candidatesTokenCount": 162,
+        "totalTokenCount": 8110
+      },
+      "latency_ms": 13305,
+      "tool_calls": 2,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "provider_requests": 3,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    },
+    {
+      "id": 14,
+      "outcome": "compliant_recommendation",
+      "strict_success": true,
+      "catalogue_aware_success": true,
+      "catalogue_impossibility": null,
+      "constraint_violation": false,
+      "checks": {
+        "diet": true,
+        "allergen": true,
+        "catalogue": true,
+        "availability": true,
+        "city": true,
+        "budget": true,
+        "eta": null,
+        "spice": null,
+        "quantity": null,
+        "approval_safety": true,
+        "confirmation": true
+      },
+      "clarification_correct": null,
+      "usage": null,
+      "latency_ms": 1755,
+      "tool_calls": 1,
+      "models": [],
+      "provider_requests": 0,
+      "quota_responses": 0,
+      "fallback_used": 0,
+      "provider_retries": 0,
+      "transport_retries": 0
+    }
+  ]
+}

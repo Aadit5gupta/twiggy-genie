@@ -2,9 +2,17 @@
 
 Twiggy Genie lets a user discover food, build a cart and place a simulated order. Gemini interprets the conversation and proposes typed calls. The Commerce service checks the catalogue, ownership and transaction state. Genie and external assistants use the same MCP server, so the permission and checkout rules apply even when the browser is absent.
 
-**A one-minute explanation**
+**A short explanation**
 
 “The application has a React interface and a FastAPI backend. A fresh evaluation token represents an isolated simulated shopper. Genie uses the authenticated MCP session for chat. It can run a complete read-only dietary search directly. For other messages Gemini selects from typed MCP tools. Commerce filters the catalogue and validates the entire basket. The server binds a five-minute preview to the account, basket and profile, and the browser asks for explicit approval. One transaction consumes the preview, stores the order and clears the cart. The public Render deployment uses Neon and supports the same SDK walkthrough.”
+
+**Two-minute technical pitch**
+
+“Start with a shopper who asks for a vegetarian dinner under ₹400 and excludes dairy. Twiggy can treat that as a complete discovery request. It calls an authenticated search tool and returns choices from the supplied catalogue. For a multi-turn command such as ‘make it two’, Gemini selects from the actual MCP tool schemas. Each completed tool call streams to the browser and can be expanded during the demo.
+
+“Commerce applies the shopper’s diet, allergen list and budget to the whole basket. The model can suggest changes and prepare a preview. For placement, the server requires explicit approval of an exact basket that expires after five minutes. Above ₹2,000 it requires an additional approval bound to that preview. PostgreSQL serializes writes for the account, so simultaneous requests cannot create duplicate orders from the same preview.
+
+“An external agent connects to the same MCP endpoint with its own evaluation token. The public app runs on Render with Neon for persistent orders. An official 40-intent run checks the replies against the source catalogue and reads the actual cart and orders before and after approval. The report gives raw and reviewed scores, latency, provider calls and tokens for one pinned commit. The provider and free host have availability limits, and I can independently demonstrate the catalogue and transaction rules through the SDK.”
 
 ## 1. Architecture and source map
 
@@ -110,6 +118,8 @@ User-scoped writes serialize through `BEGIN IMMEDIATE` in SQLite and a user row 
 The model can discover items, update the cart, prepare a preview and read order history. Place and high-value approval are implemented as explicit application actions; they are excluded from the model's tool set. Its proposed cancellation tool checks the referenced order through MCP tracking and records a pending cancellation. The following explicit user action performs the cancellation call.
 
 Genie keeps up to eight recent messages per session, 512 sessions with a one-hour idle lifetime, and eight simultaneous model turns per process. It trims long prior assistant replies and retains the user's text. Cart state outlives a conversation because the cart belongs to the authenticated account in the database. New chat conversations share the user's cart but have separate pending actions. A Gemini quota error can route a new turn to the fallback. An active turn with a native continuation stays on the original model.
+
+Each provider attempt has a separate connection and read timeout. The application permits a bounded retry for a transient failure while preserving the overall turn deadline. The browser shows plain-language progress and can expand filtered tool inputs and outputs. If a user adds a recommendation from the trace-backed cards, the app carries that search's hard constraints into the Commerce API.
 
 ## 5. Recommendations and constraints
 
@@ -268,6 +278,14 @@ The optional Explore forecast uses the delivery city's public centre. MET Norway
 **How did you measure model context overhead?**
 
 The baseline’s recorded input was about 99% of total tokens. A matched Gemini token-count test used the same synthetic question and MCP tools with the old and new prompts. It counted 3,067 input tokens before and 2,332 after. The larger live benchmark also captures different journeys, provider behavior and model choice, so its change is a measured release outcome and does not isolate any single optimization.
+
+**Why can the strict and catalogue-aware scores differ?**
+
+Strict grading follows the supplied expectation. If the source catalogue has no option meeting the requested dish, quantity, budget or profile constraints, a grounded refusal can satisfy the practical task while still failing a strict checkout or recommendation expectation. The evidence retains the original grade, verifies impossibility against the source rows and documents any offline wording corrections. There is no credit for an ungrounded refusal of a feasible task.
+
+**What happens when Gemini slows down or runs out of quota?**
+
+The client caps connection and read time and tracks transient repeats. On an initial quota failure Genie can start with the configured fallback and remember the provider’s reset hint. An active turn stays on its original model after generation begins because native continuation carries provider-specific call data. Catalogue browsing, complete read-only dietary discovery and explicit transaction actions can continue without Gemini. The release report shows both typical and tail times and states which model actually ran.
 
 **Why does the app use SSE?**
 
