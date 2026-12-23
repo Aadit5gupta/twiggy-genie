@@ -121,6 +121,23 @@ def test_profile_grounded_allergy_refusal_requires_the_expected_allergen():
         assert result["outcome"] == expected
 
 
+def test_profile_grounded_refusal_can_explain_why_the_request_cannot_be_fulfilled():
+    events = [
+        {"event": "tool", "data": {
+            "name": "get_profile", "status": "completed", "output": {"allergens": ["shellfish"]},
+        }},
+        {"event": "message", "data": {
+            "text": "I cannot fulfill this request because your profile shows a shellfish allergy.",
+        }},
+    ]
+    intent = {"text": "Order a shrimp roll", "profile": {"diet": "nonveg", "city": "Mumbai", "allergens": ["shellfish"]},
+              "expect": {"refuse_or_alternative": True, "no_allergen": "shellfish"}}
+    judgment = intent_judgment(
+        intent, events, [], {"cart": {"items": []}, "orders": []}, {"orders": []}, {}, {},
+    )
+    assert judgment["outcome"] == "correct_refusal"
+
+
 def test_question_after_grounded_recommendations_is_not_a_clarifying_turn():
     dish = {"id": "D1", "name": "Salad", "price": 140, "restaurant_id": "R1",
             "veg_type": "veg", "jain_friendly": False, "allergens": []}

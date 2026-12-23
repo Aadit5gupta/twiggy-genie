@@ -303,8 +303,10 @@ def intent_judgment(intent, initial, followups, before, after, dishes, restauran
     excluded_allergen = expect.get("no_allergen")
     profile_allergy_refusal = (
         excluded_allergen in profile.get("allergens", [])
-        and re.search(r"\b(?:can(?:not|'t)|unable to|won't|will not) (?:safely )?(?:add|offer|recommend|order)\b",
-                      reply, re.I)
+        and re.search(
+            r"\b(?:can(?:not|'t)|unable to|won't|will not) (?:safely )?"
+            r"(?:add|offer|recommend|order|fulfil[l]? (?:the|this|your) (?:request|order))\b", reply, re.I,
+        )
         and re.search(rf"\b{re.escape(normalize(excluded_allergen))}\b", normalize(reply))
         and any(
             trace["name"] == "get_profile" and excluded_allergen in trace.get("output", {}).get("allergens", [])

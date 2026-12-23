@@ -7,11 +7,11 @@
 | Check | Result |
 | --- | --- |
 | Dataset parity | Verified 120 restaurants, 3,000 dishes and exact normalized JSON/CSV parity, plus 40 supplied intents. |
-| Python tests | 94 passed locally. The PostgreSQL-only concurrency check passed against PostgreSQL 17 in CI. |
+| Python tests | 116 passed locally. The PostgreSQL-only concurrency check passed against PostgreSQL 17 in CI. |
 | Chromium | Six scenarios passed locally, including clean-context demo, mobile navigation, checkout, draft-only dictation and spoken-reply invocation with browser test doubles, and time-of-day catalogue suggestions. |
 | TypeScript and production build | Passed locally. The production Docker image built in GitHub Actions. |
 | Live MCP transport | Passed over local Streamable HTTP with the official SDK. Eight mandatory tools discovered, both schemas validated, ₹343 basket checked, prohibited items denied and confirmation replay rejected. |
-| Live Gemini | Gemini Flash-Lite completed 38 of 40 official cases. All three separate Neon-backed smoke journeys passed. |
+| Live Genie | Latest release runs native Gemini tool calls for ordering and can run complete dietary discovery without the provider. The previously unexplained vegetarian refusal passed on the public runtime. |
 | Public application and MCP | Verified at [https://twiggy-genie-gfap.onrender.com](https://twiggy-genie-gfap.onrender.com/) on Render Free, Singapore. Chrome Incognito, evaluation-token issuance, all eight SDK tools, prohibited items, placement, tracking and replay were tested. |
 | Competition history | The public repository was created at 3:25 p.m. IST on 21 December. Genuine work is recorded on 21, 22 and 23 December. |
 | Competition form | Pending entrant review and explicit submission approval. |
@@ -27,26 +27,26 @@ The [initial CI run](https://github.com/Aadit5gupta/twiggy-genie/actions/runs/50
 | M3 MCP | Verified publicly | The external official SDK initialized authenticated Streamable HTTP, validated all eight schemas, placed an order and rejected confirmation replay. |
 | M4 Agent quality | Verified publicly | Native Gemini tool calls, English and Hinglish checkout, cart edits, explicit approval, and clarification passed over the public deployment. |
 | M5 Guardrails | Verified locally | Diet, allergens, budget, availability, snapshot expiry, stale and concurrent checkout, data isolation and catalogue descriptions. |
-| M6 Evaluations | Fixed-revision public run reviewed | 40 attempted and completed after retries on `992e009`. Strict success was 75% and catalogue-aware success was 87.5%. |
+| M6 Evaluations | One fixed-revision public pass | All 40 completed on `eef2205`. Strict success was 87.5% and catalogue-aware success was 100%. |
 | Engineering | Verified | Reproducible setup, docs, public Render and Neon release, and passing GitHub Actions container and PostgreSQL runs. |
 | G1 Streaming and trace | Verified | Chromium rendered the tool trace. Public Gemini smoke journeys consumed SSE tool, preview and final order events. |
 | G2 Preference memory | Verified locally | Authenticated users can inspect or clear order-derived preferences. |
 | G3 Live order tracking | Verified publicly | Authenticated HTTPS SSE delivered PLACED after 0.13 s and ACCEPTED after 12.56 s in one observed order. |
-| Bonus | Incomplete | The separate live Hinglish checkout passed. Browser voice draft-only behavior and unsupported-browser fallback were tested. IST meal recommendations are verified in the API and Chromium. Live microphone and playback, weather and group ordering remain unverified or incomplete. |
+| Bonus | Partly verified | Live Hinglish ordering, weather-aware meal suggestions and IST meal periods have working evidence. Chromium tests dictation drafts and speech invocation. Physical microphone and playback remain unverified. Group ordering is outside this release. |
 
-The current engineering assessment is **85/100 before bonuses**. This is a self-assessment based on the evidence above. Organizer hidden tests have yet to run.
+The current engineering assessment is **86/100 before bonuses**. This is a self-assessment based on the evidence above. Organizer hidden tests have yet to run.
 
 | Official category | Estimate | Basis |
 | --- | ---: | --- |
 | Authentication and data | 9/10 | Per-user identity, profile, isolation and persistent hosted state. |
 | Commerce API | 13/15 | Verified filters, edits, checkout and lifecycle. ETA uses simulated travel and availability uses the catalogue snapshot. |
 | MCP | 18/20 | Public authenticated Streamable HTTP, typed contracts, replay checks and real SDK checkout. |
-| Agent quality | 15/20 | Public native calling, cart edits, clarification and explicit confirmation. Official pass rates and provider quota leave room for improvement. |
+| Agent quality | 16/20 | Public native calling, grounded dietary discovery, explicit refusals, cart edits and confirmation. Catalogue-aware success reached 40/40 on the organizer sample. Provider tail latency and broader unseen language remain risks. |
 | Guardrails | 14/15 | Direct MCP and persistent-state checks, with zero detected violations among completed public evaluation cases. |
 | Evaluations | 8/10 | Reproducible fixed-revision 40-case public run with raw and reviewed scores, recorded retry costs and separate confirmation measurements. |
 | Engineering | 8/10 | Public deployment, documentation and CI. Free hosting can sleep and has quota limits. |
 
-Hinglish ordering and catalogue-backed time-of-day suggestions have working evidence. Browser voice has automated UI coverage. Bonus points are excluded from the estimate.
+Hinglish ordering, IST meal suggestions and forecast integration have working evidence. Browser voice has automated UI coverage. Bonus points are excluded from the estimate.
 
 ## Independent audit and measured improvements
 
@@ -71,7 +71,7 @@ The 23 December run exercised all 40 official cases on public revision `09e636e`
 
 The public SDK also tested a simulated ₹2,058 basket. Placement required the separate high-value approval, and an approval from one preview could not authorize a second preview.
 
-### Targeted retest on the deployed runtime
+### Historical retest on revision `546c517`
 
 Public revision `546c517` completed six targeted cases, including all four provider interruptions from the full run. Two cases in the targeted run hit quota after the first primary-model call and completed on a fresh attempt. All six retained attempts used Gemini 3.1 Flash-Lite, with **4/6 strict successes**, **6/6 catalogue-aware successes** and zero detected constraint violations. Two requests received grounded refusals because the supplied catalogue had no compliant dessert. In one of those, the prior release had reached the tool limit. The retest used one search and returned a useful answer.
 
@@ -107,7 +107,29 @@ The independently written swap and high-value Hinglish checkout passed. The vege
 
 The external SDK audit on this revision validated the eight required input and output schemas and exercised authenticated checkout, diet and allergen denial, retained budget, closed restaurants, cross-account cart and order isolation, expired and replayed previews, separate high-value approval, and catalogue description filtering. The idle recovery loop first received the expected commit and a healthy response at **31.61 seconds** after failed attempts. A fresh order placed over Render was independently visible in Neon. Chrome Incognito showed Breakfast picks, and the authenticated suggestion API returned four eligible restaurants at the local breakfast time.
 
-Chromium verified dictation as an editable draft and passed a speech-synthesis invocation and stop test using a browser test double. Physical microphone use and audible playback require a participant check. Weather and group ordering are outside the verified release. Open-Meteo's free public weather endpoint limits use to non-commercial purposes. [Open-Meteo terms](https://open-meteo.com/en/terms)
+Chromium verified dictation as an editable draft and passed a speech-synthesis invocation and stop test using a browser test double. Physical microphone use and audible playback require a participant check.
+
+## Dietary discovery and public audit on revision `eef2205`
+
+### Official results
+
+The fresh public pass completed **40/40** on the same revision with **35/40 strict** and **40/40 catalogue-aware** after reviewing one saved shellfish refusal. The raw grader scored **34/40 strict** and **39/40 catalogue-aware**. The reply said it could not fulfill the request and cited the shellfish allergy from a successful profile tool result. The review recognizes that explicit wording with matched evidence. No data rows or intent wording changed. The remaining five strict misses had no qualifying item or quantity in the supplied catalogue. [Latest fixed-revision evidence](../evals/results/render-eef2205-summary.json)
+
+There were **0/40 detected constraint violations**, **0/40 premature orders** and **5/5 feasible confirmation workflows completed**. The legacy confirmation measure remains 38/40 due to two impossible requests that expected checkout. Every case completed in one pass despite one provider quota response and retries within some model turns. Ten cases made zero Gemini calls. Gemini 3.1 Flash-Lite handled the other 30, with 93 model iterations and 102 total provider requests.
+
+Against the preceding 40-case release, average tool calls fell from **2.35 to 2.13** and total reported tokens from **330,757 to 263,454**, reductions of 9.6% and 20.3%. P50 rose from **5.36 to 5.93 seconds**, and P95 from **9.49 to 30.84 seconds**. Several long turns made additional provider requests before completing. The earlier benchmark retained successful retries after interrupted cases. The new run retains in-turn retry time from the first full pass, so the comparison reflects observed release behavior. Cost is estimated at $0 under the Free tier.
+
+### Independent checks
+
+Historical intents 9, 16, 23, 30 and 37 were feasible. Five Gemini 3.1 responses asked for a cuisine without attempting catalogue discovery. The new general rule recognizes complete, read-only messages containing a diet or allergy exclusion, with optional recognized city, meal and total budget. It runs one authenticated MCP search and answers from the exact catalogue output. Requests with unresolved content and cart actions continue to use Gemini. Four independently written public scenarios across Chennai, Pune, Delhi and Mumbai passed with one tool each, zero Gemini requests and no cart changes.
+
+The previous vegetarian refusal miss was an explanation problem. The filtered search omitted the conflicting dish without telling the agent why. A named search now provides a conflict category when a matching dish passed the other filters. The independent public rerun passed with a diet explanation and no preview or cart mutation. The agent used one native call and one authenticated search in 2.15 seconds.
+
+The latest external MCP audit discovered and validated all eight required tool contracts. Public tests covered evaluation tokens, invalid and expired previews, replay, separate high-value approval, cross-account access denial, retained budget, closed restaurants, dietary and allergy denial, and suppression of injected descriptions. The same simulated order was visible through a separate Neon connection. A read-only scan of reachable Git blobs and commits found no matches for the configured database and Gemini credentials.
+
+After 16 minutes without traffic from the verification client, Render returned two HTTP 502 responses. The first healthy response arrived in **30.54 seconds** and returned the exact deployed SHA. After it recovered, the public SDK placed and cancelled one order, and tracking returned CANCELLED. A separate high-value Hinglish journey passed both approval steps on the primary Gemini 3.5 Flash-Lite after its quota reset. This post-idle smoke used 7,906 tokens and took 15.84 seconds. It is separate from the official run.
+
+Explore showed live MET Norway attribution and a Bengaluru lunch forecast of 26°C in Chrome Incognito. Four eligible restaurants were returned. A controlled test also verified weather-sensitive ranking. Forecasts use fixed city centres with a shared cache in Neon and a fallback to IST meals. Group ordering would add shared write and approval permissions, so it remains outside this release. [MET Norway data terms](https://api.met.no/doc/TermsOfService)
 
 ## Release conditions
 

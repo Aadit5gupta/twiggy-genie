@@ -8,6 +8,12 @@ Twiggy Genie is a simulated food-ordering assistant for India AI Open Round 2. I
 - **Public application** · [Twiggy Genie](https://twiggy-genie-gfap.onrender.com/)
 - **Public interfaces** · [MCP](https://twiggy-genie-gfap.onrender.com/mcp) · [OpenAPI](https://twiggy-genie-gfap.onrender.com/docs) · evaluation token `POST /api/eval/token`
 
+## Latest verified release
+
+The public app serves `eef2205`. It completed all **40 official intents in one pinned pass**. The reviewed result was **35/40 strict** and **40/40 catalogue-aware**, with **zero detected constraint violations or premature orders**. All **five feasible measured checkout workflows** completed with confirmation. The five strict misses were independently verified catalogue impossibilities. [Fixed-revision evaluation](evals/results/render-eef2205-summary.json)
+
+The run averaged **2.13 tool calls**, used **263,454 reported tokens**, and measured **5.93 s P50** and **30.84 s P95**. Ten requests used the read-only MCP search without Gemini, including all five previously missed dietary discovery cases. Gemini 3.1 Flash-Lite handled the other 30 cases while the primary hit its quota. The independent vegetarian refusal explained the conflict and kept the cart empty. Explore adds city-centre forecasts to time-of-day suggestions when available. [Release verification](docs/verification.md)
+
 ![Twiggy Genie on desktop](frontend/screenshots/genie-desktop.jpg)
 
 [Mobile screenshot](frontend/screenshots/genie-mobile.jpg)
@@ -79,17 +85,15 @@ python -m evals.agent_smoke --base-url http://127.0.0.1:8000
 python -m evals.run --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-Verification passed 94 local Python tests, the PostgreSQL transaction check against PostgreSQL 17 in CI, and six Chromium scenarios. Browser checks cover account flows, checkout, streaming, mobile navigation, meal suggestions, editable voice drafts and sending visible reply text to a speech-synthesis test double. English checkout with edits, clarification, and Hinglish checkout passed separately on the public Render service with Neon PostgreSQL. [First live measurements](evals/results/gemini-dec22-summary.json)
+Verification includes the local Python suite, the PostgreSQL transaction check in CI, and six Chromium scenarios. Browser checks cover account flows, checkout, streaming, mobile navigation, meal suggestions, editable voice drafts and sending visible reply text to a speech-synthesis test double.
 
-The **original full public Render run** on `09e636e` attempted 40 official cases and completed 36. The original reviewed result was **31/40 strict (77.5%)** and **35/40 catalogue-aware (87.5%)**, with zero detected constraint violations among completed cases. Completed cases averaged 3.89 tools and had 11.46 s P50 and 46.88 s P95 latency. The retained attempts reported 629,733 tokens. [Original public evaluation evidence](evals/results/render-dec23-summary.json)
-
-A separate public retest on `546c517` completed all six targeted cases after two quota retries. Gemini 3.1 Flash-Lite handled all six completed attempts, including the four cases interrupted in the original full run. Results were **4/6 strict** and **6/6 catalogue-aware**, with zero detected constraint violations. The retained attempts averaged 1.17 tools, with 3.57 s P50, 5.13 s P95 and 43,708 tokens. [Earlier public retest evidence](evals/results/render-dec23-summary.json)
-
-The current deployed revision, `992e009`, completed **all 40 official intents** after retrying infrastructure errors on that same commit. It scored **30/40 strict** and **35/40 catalogue-aware**. There were zero detected constraint violations or premature orders. All five feasible measured checkout workflows completed with confirmation. Gemini 3.1 Flash-Lite handled all 40 retained model turns. They averaged **2.35 tools**, took **5.36 s P50** and **9.49 s P95**, and reported **330,757 tokens**. The independent constrained swap and high-value Hinglish checkout passed. A vegetarian refusal preserved an empty basket but missed the diet explanation. [Fixed-revision evaluation](evals/results/render-992e009-summary.json)
+The historical benchmarks are kept with their original revisions and scores. The first public run used `09e636e`, the six-case quota follow-up used `546c517`, and the first completed fixed-revision run used `992e009`. [Original public evaluation and retest](evals/results/render-dec23-summary.json) · [Previous fixed-revision evaluation](evals/results/render-992e009-summary.json)
 
 The [dataset audit](docs/dataset.md) documents inconsistent inputs. The improved evaluator identifies six explicit requests without a qualifying catalogue match under their recorded conditions. The evaluator stores a machine-readable report and labels infrastructure failures separately. Use `--case`, `--interval`, and `--resume` to run in quota-safe batches. Reports checkpoint after each case. Local traces default to the ignored `evals/private/` directory. Use `--regrade-from` with a saved trace to apply evaluator fixes without calling Gemini again.
 
 For a release benchmark, supply the full deployed Git SHA as `--revision`. The evaluator checks it against the Render health header around the run and preserves checkpoints if the origin becomes unavailable. Run `python -m evals.agent_smoke --base-url https://twiggy-genie-gfap.onrender.com --unseen` for the independent cart-swap, high-total Hinglish and vegetarian refusal journeys.
+
+Use `python -m evals.dietary_smoke --base-url https://twiggy-genie-gfap.onrender.com` to verify English and Hinglish discovery with different cities, diets, allergy exclusions and budgets. The test checks the returned catalogue items and confirms that discovery leaves the basket unchanged.
 
 | Milestone | Status |
 | --- | --- |
@@ -98,11 +102,11 @@ For a release benchmark, supply the full deployed Git SHA as `--revision`. The e
 | M3 MCP | All eight mandatory tools verified on the public service with the official SDK. |
 | M4 Genie | Genuine Gemini ordering, clarification and Hinglish passed on the public service. |
 | M5 Guardrails | Verified locally through REST and MCP |
-| M6 Evaluations | All 40 official cases completed on one public revision after infrastructure retries. |
+| M6 Evaluations | All 40 official cases completed in one pinned public pass, without case-level infrastructure failures. |
 | G1 Streaming and tool trace | Real tool events and checkout streamed on the public service. |
 | G2 Preference memory | Verified locally from simulated order history |
 | G3 Live tracking | Public SSE delivered both PLACED and ACCEPTED events. |
-| Time-of-day recommendations | Verified locally using the user profile, catalogue and India Standard Time |
+| Time-of-day and weather | Verified in the public Incognito demo with city-centre forecasts and eligible catalogue items |
 
 See [architecture](ARCHITECTURE.md), [security](SECURITY.md), [deployment](docs/deployment.md), [demo](docs/demo.md), and [competition handoff](docs/competition.md).
 

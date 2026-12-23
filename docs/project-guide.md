@@ -4,7 +4,7 @@ Twiggy Genie lets a user discover food, build a cart and place a simulated order
 
 **A one-minute explanation**
 
-“The application has a React interface and a FastAPI backend. A fresh evaluation token represents an isolated simulated shopper. When a shopper chats, Genie opens an authenticated MCP session, gives Gemini the relevant tool schemas, and forwards the model's selected operations to MCP. Commerce filters the real catalogue and validates the entire basket. When the user reviews an order, the server saves a five-minute confirmation bound to that account, basket and profile. The browser's explicit approval triggers placement. The transaction consumes the preview, stores the order and clears the cart atomically. I can demonstrate that workflow locally with the official MCP SDK. Live Gemini evaluation and hosted verification are still pending.”
+“The application has a React interface and a FastAPI backend. A fresh evaluation token represents an isolated simulated shopper. Genie uses the authenticated MCP session for chat. It can run a complete read-only dietary search directly. For other messages Gemini selects from typed MCP tools. Commerce filters the catalogue and validates the entire basket. The server binds a five-minute preview to the account, basket and profile, and the browser asks for explicit approval. One transaction consumes the preview, stores the order and clears the cart. The public Render deployment uses Neon and supports the same SDK walkthrough.”
 
 ## 1. Architecture and source map
 
@@ -252,6 +252,18 @@ The catalogue is small and needs interpretable filters over numeric and categori
 **How do you know the assistant obeys new constraints?**
 
 The evaluator checks actual basket and order state against source rows, and the service enforces every constraint passed into it. Stored dietary and allergen constraints apply independently of model extraction. A preference expressed only in a chat turn still depends on correct semantic extraction; that is a live-model evaluation question.
+
+**When can Genie recommend food without Gemini?**
+
+An explicit diet or allergy exclusion can be enough to search. A small grammar accepts complete read-only messages when all remaining words fit recognized constraints or ordinary discovery wording. It supports the profile city by default, an explicit supported city, a budget and a meal period. Genie sends one authenticated MCP request and lists the returned names and prices. Cart changes, named dishes and unresolved context stay with the normal agent.
+
+**How can Genie tell why a dish was refused?**
+
+A named search checks actual catalogue candidates against restaurant availability and the requested filters. If there are no eligible dishes and the backend verified a diet or allergy conflict, it returns a short category alongside the empty list. Genie explains the conflict while keeping the excluded items and transaction identifiers out of the response.
+
+**What does weather change?**
+
+The optional Explore forecast uses the delivery city's public centre. MET Norway data is cached for at least three hours in Neon and summarized for display. Weather can change how already eligible dishes are ranked. It has no effect on allergies, diet, budget, checkout or the simulated delivery ETA.
 
 **How did you measure model context overhead?**
 
